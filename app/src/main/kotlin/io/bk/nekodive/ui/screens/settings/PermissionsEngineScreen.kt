@@ -1,4 +1,4 @@
-// Copyright (C) 2026 The bkToolbox Project
+// Copyright (C) 2026 bkNobabka
 // SPDX-License-Identifier: Apache-2.0
 
 package io.bk.nekodive.ui.screens.settings

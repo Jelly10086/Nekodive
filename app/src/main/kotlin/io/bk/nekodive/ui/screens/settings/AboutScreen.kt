@@ -298,7 +298,7 @@ fun AboutScreen(
 
         item(key = "about_footer") {
             Text(
-                text = "Copyright (C) 2026 The bkToolbox Project",
+                text = "Copyright (C) 2026 bkNobabka",
                 color = scheme.onSurfaceVariantSummary,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,

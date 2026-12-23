@@ -256,6 +256,14 @@ object NekoIcons {
         )
     }
 
+    val Info: ImageVector by lazy {
+        buildIcon("info-circle", 24.0f, 24.0f,
+            PathSpec("M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", fill = false, strokeWidth = 2f, roundStroke = true),
+            PathSpec("M12 9h.01", fill = false, strokeWidth = 2f, roundStroke = true),
+            PathSpec("M11 12h1v4h1", fill = false, strokeWidth = 2f, roundStroke = true),
+        )
+    }
+
     val Monitor: ImageVector get() = Screen
     val Refresh: ImageVector get() = RotateCcw
     val Settings: ImageVector get() = SlidersHorizontal

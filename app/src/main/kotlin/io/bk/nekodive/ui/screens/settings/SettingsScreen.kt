@@ -60,6 +60,7 @@ sealed interface SettingsSubRoute : NavKey {
     data object OverlayVoice : SettingsSubRoute
     data object Logs : SettingsSubRoute
     data object Mcp : SettingsSubRoute
+    data object About : SettingsSubRoute
     data class ProviderDetail(val providerId: String) : SettingsSubRoute
     data class ModelEditor(val providerId: String, val modelEntryId: String?) : SettingsSubRoute
 }
@@ -310,6 +311,7 @@ private fun NavEntryBuilder.registerDetailEntries(
     entry<SettingsSubRoute.OverlayVoice>(swipeDismiss = swipeDismiss) { content(it) }
     entry<SettingsSubRoute.Logs>(swipeDismiss = swipeDismiss) { content(it) }
     entry<SettingsSubRoute.Mcp>(swipeDismiss = swipeDismiss) { content(it) }
+    entry<SettingsSubRoute.About>(swipeDismiss = swipeDismiss) { content(it) }
 }
 
 @Composable
@@ -408,6 +410,10 @@ private fun SettingsDetailContent(
             settingsRepository = settingsRepository,
             mcpServer = mcpServer,
             onBack = onBack,
+        )
+
+        SettingsSubRoute.About -> AboutScreen(
+            onBack = if (LocalShowTopBarBackButton.current) onBack else null,
         )
 
         SettingsSubRoute.Root -> Unit
@@ -542,6 +548,31 @@ private fun SettingsRootScreen(
                     },
                     holdDownState = selectedRoute == SettingsSubRoute.Mcp,
                     onClick = { onNavigate(SettingsSubRoute.Mcp) },
+                )
+            }
+        }
+
+        item(key = "group_other") {
+            SmallTitle(text = "其他")
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                ArrowPreference(
+                    title = "关于",
+                    startAction = {
+                        Icon(
+                            imageVector = NekoIcons.Info,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .size(20.dp),
+                            tint = iconTint,
+                        )
+                    },
+                    holdDownState = selectedRoute == SettingsSubRoute.About,
+                    onClick = { onNavigate(SettingsSubRoute.About) },
                 )
             }
         }

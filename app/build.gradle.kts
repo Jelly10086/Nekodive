@@ -1,8 +1,40 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+fun loadLocalSigningProperties(): Properties {
+    val props = Properties()
+    val candidates = listOf(
+        rootProject.file("signing.properties"),
+        File(System.getProperty("user.home"), ".config/nekodive/signing.properties"),
+    )
+    for (file in candidates) {
+        if (file.isFile) {
+            file.inputStream().use(props::load)
+            break
+        }
+    }
+    return props
+}
+
+val signingProps = loadLocalSigningProperties()
+val releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH") ?: signingProps.getProperty("storeFile")
+val releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: signingProps.getProperty("storePassword")
+val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: signingProps.getProperty("keyAlias")
+val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: signingProps.getProperty("keyPassword")
+val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
+    File(releaseStorePath).isFile &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
+val resolvedVersionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 10200
+val resolvedVersionName = (findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.2"
 
 android {
     namespace = "io.bk.nekodive"
@@ -16,13 +48,36 @@ android {
         applicationId = "io.bk.nekodive"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = File(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = false
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

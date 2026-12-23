@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package io.bk.nekodive.engine
 
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
@@ -148,6 +149,8 @@ internal object PrivilegedCapture {
         return null
     }
 
+    // Invoked only from privileged root/shell processes where hidden API restrictions are bypassed.
+    @SuppressLint("BlockedPrivateApi")
     private fun captureViaLegacySurfaceControl(): Bitmap? {
         return try {
             val surfaceControl = Class.forName("android.view.SurfaceControl")

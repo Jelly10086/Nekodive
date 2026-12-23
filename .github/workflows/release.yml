@@ -58,9 +58,6 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Cache Android SDK platform and build-tools
         id: sdk-cache
         uses: actions/cache@v4
@@ -74,8 +71,13 @@ jobs:
         if: steps.sdk-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "${{ env.ANDROID_COMPILE_PLATFORM }}" "${{ env.ANDROID_BUILD_TOOLS }}"
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "${{ env.ANDROID_COMPILE_PLATFORM }}" "${{ env.ANDROID_BUILD_TOOLS }}"
 
       - name: Set up Gradle with cache
         uses: gradle/actions/setup-gradle@v4
@@ -138,9 +140,6 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Cache Android SDK platform and build-tools
         id: sdk-cache
         uses: actions/cache@v4
@@ -154,8 +153,13 @@ jobs:
         if: steps.sdk-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "${{ env.ANDROID_COMPILE_PLATFORM }}" "${{ env.ANDROID_BUILD_TOOLS }}"
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "${{ env.ANDROID_COMPILE_PLATFORM }}" "${{ env.ANDROID_BUILD_TOOLS }}"
 
       - name: Set up Gradle with cache
         uses: gradle/actions/setup-gradle@v4

@@ -1,0 +1,2486 @@
+// Copyright (C) 2026 The bkToolbox Project
+// SPDX-License-Identifier: Apache-2.0
+
+package io.bk.nekodive.ui.screens.workbench
+
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import io.bk.nekodive.data.HitokotoClient
+import io.bk.nekodive.data.HitokotoQuote
+import io.bk.nekodive.model.AttachedImage
+import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import io.bk.nekodive.agent.AgentRuntimeState
+import io.bk.nekodive.agent.PendingActionConfirmation
+import io.bk.nekodive.agent.VoiceInputState
+import io.bk.nekodive.data.AppSettings
+import io.bk.nekodive.data.ConfirmationMode
+import io.bk.nekodive.data.DisplayTarget
+import io.bk.nekodive.data.provider.AccountProfile
+import io.bk.nekodive.data.provider.ProviderModelTarget
+import io.bk.nekodive.data.provider.ProviderSetting
+import io.bk.nekodive.data.provider.ReasoningEffort
+import io.bk.nekodive.data.provider.SpeedTier
+import io.bk.nekodive.model.skydive.SkydiveModels
+import io.bk.nekodive.data.SettingsRepository
+import io.bk.nekodive.data.TaskSessionLog
+import io.bk.nekodive.data.TaskSessionStatus
+import io.bk.nekodive.data.TaskStepLog
+import io.bk.nekodive.engine.PermissionHealthState
+import io.bk.nekodive.model.TokenUsage
+import io.bk.nekodive.model.auth.ProviderCredentials
+import io.bk.nekodive.overlay.OverlayUiState
+import io.bk.nekodive.ui.kit.components.AgentCapsuleState
+import io.bk.nekodive.ui.kit.components.NekoShimmerText
+import io.bk.nekodive.ui.kit.glass.rememberDemandNekoBackdrop
+import io.bk.nekodive.ui.kit.icons.NekoIcons
+import io.bk.nekodive.ui.kit.layout.NekoTopBarActionButton
+import io.bk.nekodive.ui.kit.theme.LocalResolvedDarkMode
+import io.bk.nekodive.ui.screens.settings.SettingsSubRoute
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
+import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private enum class WorkbenchPopup {
+    None,
+    Confirmation,
+    Plus,
+    Context,
+    Model,
+    Display,
+}
+
+@Composable
+fun WorkbenchScreen(
+    settings: AppSettings,
+    permissionHealth: PermissionHealthState,
+    agentState: AgentRuntimeState,
+    voiceState: VoiceInputState,
+    overlayState: OverlayUiState,
+    settingsRepository: SettingsRepository,
+    providerCredentials: ProviderCredentials,
+    isCompactWidth: Boolean,
+    onOpenCompactNav: (() -> Unit)?,
+    onToggleOverlayCapsule: (Boolean) -> Unit,
+    onSubmitTask: (String, List<AttachedImage>) -> Unit,
+    onStopTask: () -> Unit,
+    onApproveAction: (Boolean) -> Unit,
+    onResumeTakeover: () -> Unit,
+    onClearContext: () -> Unit,
+    onToggleVoiceInput: () -> Unit,
+    onCancelVoiceInput: () -> Unit = {},
+    onOpenSettings: (SettingsSubRoute) -> Unit,
+    onShowMessage: (String) -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val surfaceColor = scheme.surface
+    val layerBackdrop = rememberDemandNekoBackdrop(surfaceColor)
+
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val windowSize = LocalWindowInfo.current.containerSize
+    val windowWidthDp = with(density) { windowSize.width.toDp() }
+    val windowHeightDp = with(density) { windowSize.height.toDp() }
+    val popupMaxWidth = (windowWidthDp - 24.dp).coerceAtLeast(200.dp)
+    val modelPopupMaxHeight = if (isCompactWidth) {
+        (windowHeightDp * 0.52f).coerceIn(260.dp, 460.dp)
+    } else {
+        // Keep height within the space below the centered tablet composer so the popup opens downward.
+        330.dp
+    }
+    val modelTriggerMaxWidth = if (isCompactWidth) 170.dp else 220.dp
+    val coroutineScope = rememberCoroutineScope()
+    var draftText by remember { mutableStateOf("") }
+    var attachScreenHint by remember { mutableStateOf(false) }
+    var attachments by remember { mutableStateOf<List<ComposerAttachment>>(emptyList()) }
+    var showPathDialog by remember { mutableStateOf(false) }
+    val pathTextState = rememberTextFieldState("")
+    var activePopup by remember { mutableStateOf(WorkbenchPopup.None) }
+    var syncingModels by remember { mutableStateOf(false) }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val added = withContext(Dispatchers.IO) {
+                uris.map { uri ->
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    }.onFailure { }
+                    resolveComposerFileAttachment(context, uri, AttachmentKind.Image)
+                }
+            }
+            attachments = attachments + added
+        }
+    }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val added = withContext(Dispatchers.IO) {
+                uris.map { uri ->
+                    runCatching {
+                        context.contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                        )
+                    }.onFailure { }
+                    resolveComposerFileAttachment(context, uri, AttachmentKind.File)
+                }
+            }
+            attachments = attachments + added
+        }
+    }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }.onFailure { }
+        attachments = attachments + resolveComposerFolderAttachment(context, uri)
+    }
+
+    val plusAnchor = rememberGlassPopupAnchor()
+    val confirmationAnchor = rememberGlassPopupAnchor()
+    val contextAnchor = rememberGlassPopupAnchor()
+    val modelAnchor = rememberGlassPopupAnchor()
+    val displayAnchor = rememberGlassPopupAnchor()
+
+    val activeSession = agentState.activeSession
+    val isIdleView = activeSession == null &&
+        !agentState.isRunning &&
+        agentState.pendingConfirmation == null
+
+    val selectedTarget = settings.selectedTarget()
+    val modelMenuOpen = activePopup == WorkbenchPopup.Model
+    val readyProviders = remember(settings.providers, providerCredentials, modelMenuOpen) {
+        settings.providers.filter { provider ->
+            provider.isEnabled &&
+                providerCredentials.hasCredential(provider) &&
+                provider.models.any { model ->
+                    model.isEnabled &&
+                        (!SkydiveModels.isSkydiveModelId(model.modelId) || provider.accountProfile == AccountProfile.OPENAI_CODEX)
+                }
+        }
+    }
+    val activeTarget = selectedTarget?.takeIf { target ->
+        readyProviders.any { it.id == target.provider.id }
+    }
+    val thinkingLevels = activeTarget?.model?.selectableEfforts.orEmpty()
+    val effectiveSpeedTier = if (activeTarget?.isOpenAiModel == true) {
+        settings.effectiveSpeedTier()
+    } else {
+        SpeedTier.STANDARD
+    }
+    val modelShortName = activeTarget?.model?.displayName ?: "未配置模型"
+    val thinkingShortLabel = when {
+        thinkingLevels.isEmpty() -> ""
+        settings.adaptiveThinking && activeTarget?.isSkydiveModel == false -> "Auto"
+        else -> settings.effectiveReasoningEffort().label
+    }
+    var hitokoto by remember { mutableStateOf(HitokotoClient.loadCached(context)) }
+    var fetchingHitokoto by remember { mutableStateOf(false) }
+
+    fun refreshHitokoto() {
+        if (fetchingHitokoto) return
+        coroutineScope.launch {
+            fetchingHitokoto = true
+            try {
+                HitokotoClient.fetch(context)?.let { fetched ->
+                    hitokoto = fetched
+                }
+            } finally {
+                fetchingHitokoto = false
+            }
+        }
+    }
+
+    LaunchedEffect(isIdleView) {
+        if (isIdleView && (hitokoto == null || !HitokotoClient.isCachedForToday(context))) {
+            refreshHitokoto()
+        }
+    }
+
+    LaunchedEffect(agentState.errorMessage) {
+        val error = agentState.errorMessage
+        if (!error.isNullOrBlank()) {
+            onShowMessage(error)
+        }
+    }
+
+    LaunchedEffect(voiceState.errorMessage) {
+        val error = voiceState.errorMessage
+        if (!error.isNullOrBlank()) {
+            onShowMessage(error)
+        }
+    }
+
+    val effectiveFieldValue = if (voiceState.isListening || voiceState.isTranscribing) {
+        voiceState.partialText.ifBlank { draftText }
+    } else {
+        draftText
+    }
+
+    fun dispatchPrompt(raw: String) {
+        val trimmed = raw.trim()
+        val currentAttachments = attachments
+        val includeHint = attachScreenHint
+        if (trimmed.isEmpty() && currentAttachments.isEmpty()) return
+        draftText = ""
+        attachScreenHint = false
+        attachments = emptyList()
+        activePopup = WorkbenchPopup.None
+        if (currentAttachments.isEmpty()) {
+            val finalPrompt = if (includeHint) {
+                "请先观察当前屏幕元素并执行：$trimmed"
+            } else {
+                trimmed
+            }
+            onSubmitTask(finalPrompt, emptyList())
+            return
+        }
+        coroutineScope.launch {
+            val prepared = withContext(Dispatchers.IO) {
+                prepareComposerAttachments(context, currentAttachments)
+            }
+            val basePrompt = when {
+                trimmed.isEmpty() -> "请分析并处理附带内容。"
+                includeHint -> "请先观察当前屏幕元素并执行：$trimmed"
+                else -> trimmed
+            }
+            val finalPrompt = if (prepared.contextBlock.isBlank()) {
+                basePrompt
+            } else {
+                "$basePrompt\n\n附件信息：\n${prepared.contextBlock}"
+            }
+            onSubmitTask(finalPrompt, prepared.images)
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = surfaceColor,
+        popupHost = { MiuixPopupHost() },
+    ) { _ ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(layerBackdrop.captureModifier())
+                    .statusBarsPadding()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
+            ) {
+                WorkbenchTopBar(
+                    isCompactWidth = isCompactWidth,
+                    isRunning = agentState.isRunning,
+                    statusLabel = agentState.statusLabel,
+                    hasSession = !isIdleView,
+                    capsuleVisible = overlayState.capsuleVisible,
+                    onOpenCompactNav = onOpenCompactNav,
+                    onNewTask = onClearContext,
+                    onToggleOverlayCapsule = { onToggleOverlayCapsule(!overlayState.capsuleVisible) },
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxSize()
+                            .padding(horizontal = if (isCompactWidth) 12.dp else 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (isIdleView) {
+                            if (isCompactWidth) {
+                                Spacer(Modifier.weight(1f))
+                                HitokotoBanner(
+                                    quote = hitokoto,
+                                    centered = true,
+                                    onClick = { refreshHitokoto() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                )
+                                Spacer(Modifier.weight(1.1f))
+                            } else {
+                                Spacer(Modifier.weight(0.85f))
+                                HitokotoBanner(
+                                    quote = hitokoto,
+                                    centered = false,
+                                    onClick = { refreshHitokoto() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                                )
+                            }
+                        } else {
+                            LiveTaskFeed(
+                                session = activeSession,
+                                agentState = agentState,
+                                isCompactWidth = isCompactWidth,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = agentState.pendingConfirmation != null,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            agentState.pendingConfirmation?.let { pending ->
+                                PendingConfirmationCard(
+                                    pending = pending,
+                                    onDeny = { onApproveAction(false) },
+                                    onApprove = { onApproveAction(true) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 10.dp),
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = agentState.capsuleState == AgentCapsuleState.Takeover &&
+                                agentState.pendingConfirmation == null,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            ManualTakeoverCard(
+                                reason = agentState.streamingReply.ifBlank { "请手动完成当前步骤" },
+                                onResume = onResumeTakeover,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 10.dp),
+                            )
+                        }
+
+                        ComposerBlock(
+                            isCompactWidth = isCompactWidth,
+                            draftText = effectiveFieldValue,
+                            onDraftChange = { if (!voiceState.isActive) draftText = it },
+                            attachScreenHint = attachScreenHint,
+                            onRemoveScreenHint = { attachScreenHint = false },
+                            attachments = attachments,
+                            onRemoveAttachment = { id ->
+                                attachments = attachments.filterNot { it.id == id }
+                            },
+                            confirmationMode = settings.engine.confirmationMode,
+                            contextUsage = agentState.contextUsage,
+                            modelLabel = modelShortName,
+                            thinkingLabel = thinkingShortLabel,
+                            speedTier = effectiveSpeedTier,
+                            isRunning = agentState.isRunning,
+                            voiceState = voiceState,
+                            trayAboveComposer = !isIdleView,
+                            displayTarget = settings.engine.displayTarget,
+                            mcpEnabled = settings.mcp.enabled,
+                            plusAnchor = plusAnchor,
+                            confirmationAnchor = confirmationAnchor,
+                            contextAnchor = contextAnchor,
+                            modelAnchor = modelAnchor,
+                            displayAnchor = displayAnchor,
+                            onPlusClick = {
+                                activePopup = if (activePopup == WorkbenchPopup.Plus) {
+                                    WorkbenchPopup.None
+                                } else {
+                                    WorkbenchPopup.Plus
+                                }
+                            },
+                            onConfirmationClick = {
+                                activePopup = if (activePopup == WorkbenchPopup.Confirmation) {
+                                    WorkbenchPopup.None
+                                } else {
+                                    WorkbenchPopup.Confirmation
+                                }
+                            },
+                            onContextClick = {
+                                activePopup = if (activePopup == WorkbenchPopup.Context) {
+                                    WorkbenchPopup.None
+                                } else {
+                                    WorkbenchPopup.Context
+                                }
+                            },
+                            onModelClick = {
+                                activePopup = if (activePopup == WorkbenchPopup.Model) {
+                                    WorkbenchPopup.None
+                                } else {
+                                    WorkbenchPopup.Model
+                                }
+                            },
+                            onMicClick = onToggleVoiceInput,
+                            onCancelVoiceClick = onCancelVoiceInput,
+                            onPrimaryActionClick = {
+                                if (agentState.isRunning) {
+                                    onStopTask()
+                                } else if (effectiveFieldValue.isNotBlank() || attachments.isNotEmpty()) {
+                                    dispatchPrompt(effectiveFieldValue)
+                                }
+                            },
+                            onDisplayClick = {
+                                activePopup = if (activePopup == WorkbenchPopup.Display) {
+                                    WorkbenchPopup.None
+                                } else {
+                                    WorkbenchPopup.Display
+                                }
+                            },
+                            onOpenMcp = {
+                                activePopup = WorkbenchPopup.None
+                                onOpenSettings(SettingsSubRoute.Mcp)
+                            },
+                        )
+
+                        if (isIdleView && !isCompactWidth) {
+                            Spacer(Modifier.weight(1.15f))
+                        } else {
+                            Spacer(Modifier.height(if (isCompactWidth) 10.dp else 12.dp))
+                        }
+                    }
+                }
+            }
+
+            // Anchored popups sit above the backdrop capture layer so live glass blur samples the workbench.
+            GlassTransformPopup(
+                show = activePopup == WorkbenchPopup.Plus,
+                onDismissRequest = { activePopup = WorkbenchPopup.None },
+                anchor = plusAnchor,
+                backdrop = layerBackdrop,
+                sizing = GlassPopupSizing(minWidth = 210.dp, maxWidth = minOf(290.dp, popupMaxWidth)),
+                horizontalAlignment = Alignment.Start,
+                anchorContent = {
+                    Box(
+                        modifier = Modifier.size(34.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PlusButtonContent()
+                    }
+                },
+            ) {
+                GlassPopupItem(
+                    text = "当前屏幕",
+                    icon = NekoIcons.ScanEye,
+                    selected = attachScreenHint,
+                    onClick = {
+                        attachScreenHint = !attachScreenHint
+                        activePopup = WorkbenchPopup.None
+                    },
+                )
+                PopupSectionDivider()
+                GlassPopupItem(
+                    text = "图片",
+                    icon = NekoIcons.Photo,
+                    onClick = {
+                        activePopup = WorkbenchPopup.None
+                        imagePickerLauncher.launch(arrayOf("image/*"))
+                    },
+                )
+                GlassPopupItem(
+                    text = "文件",
+                    icon = NekoIcons.FileText,
+                    onClick = {
+                        activePopup = WorkbenchPopup.None
+                        filePickerLauncher.launch(arrayOf("*/*"))
+                    },
+                )
+                GlassPopupItem(
+                    text = "文件夹",
+                    icon = NekoIcons.Folder,
+                    onClick = {
+                        activePopup = WorkbenchPopup.None
+                        folderPickerLauncher.launch(null)
+                    },
+                )
+                GlassPopupItem(
+                    text = "输入路径",
+                    icon = NekoIcons.SquarePen,
+                    onClick = {
+                        activePopup = WorkbenchPopup.None
+                        pathTextState.setTextAndPlaceCursorAtEnd("")
+                        showPathDialog = true
+                    },
+                )
+            }
+
+            GlassTransformPopup(
+                show = activePopup == WorkbenchPopup.Confirmation,
+                onDismissRequest = { activePopup = WorkbenchPopup.None },
+                anchor = confirmationAnchor,
+                backdrop = layerBackdrop,
+                sizing = GlassPopupSizing(minWidth = 216.dp, maxWidth = minOf(300.dp, popupMaxWidth)),
+                horizontalAlignment = if (isCompactWidth) Alignment.End else Alignment.Start,
+                anchorContent = {
+                    ConfirmationPillContent(mode = settings.engine.confirmationMode)
+                },
+            ) {
+                GlassPopupItem(
+                    text = "按需询问",
+                    summary = "敏感操作前确认",
+                    selected = settings.engine.confirmationMode == ConfirmationMode.AskWhenNeeded,
+                    onClick = {
+                        settingsRepository.updateEngine {
+                            it.copy(confirmationMode = ConfirmationMode.AskWhenNeeded)
+                        }
+                        activePopup = WorkbenchPopup.None
+                    },
+                )
+                GlassPopupItem(
+                    text = "自动执行",
+                    summary = "自动执行，高危操作仍需确认",
+                    selected = settings.engine.confirmationMode == ConfirmationMode.AutoExecute,
+                    onClick = {
+                        settingsRepository.updateEngine {
+                            it.copy(confirmationMode = ConfirmationMode.AutoExecute)
+                        }
+                        activePopup = WorkbenchPopup.None
+                    },
+                )
+                GlassPopupItem(
+                    text = "仅观察",
+                    summary = "只读屏幕，不执行操作",
+                    selected = settings.engine.confirmationMode == ConfirmationMode.ObserveOnly,
+                    onClick = {
+                        settingsRepository.updateEngine {
+                            it.copy(confirmationMode = ConfirmationMode.ObserveOnly)
+                        }
+                        activePopup = WorkbenchPopup.None
+                    },
+                )
+            }
+
+            GlassTransformPopup(
+                show = activePopup == WorkbenchPopup.Context,
+                onDismissRequest = { activePopup = WorkbenchPopup.None },
+                anchor = contextAnchor,
+                backdrop = layerBackdrop,
+                sizing = GlassPopupSizing(minWidth = 232.dp, maxWidth = minOf(310.dp, popupMaxWidth)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                anchorContent = { ContextRingContent(usage = agentState.contextUsage) },
+            ) {
+                // Single Column wrapper prevents GlassPopupColumn's 8-child intrinsic cap from clipping actions.
+                ContextUsagePopoverBody(
+                    usage = agentState.contextUsage,
+                    onClearContext = {
+                        activePopup = WorkbenchPopup.None
+                        onClearContext()
+                    },
+                )
+            }
+
+            GlassTransformPopup(
+                show = activePopup == WorkbenchPopup.Model,
+                onDismissRequest = { activePopup = WorkbenchPopup.None },
+                anchor = modelAnchor,
+                backdrop = layerBackdrop,
+                sizing = GlassPopupSizing(
+                    minWidth = 236.dp,
+                    maxWidth = minOf(320.dp, popupMaxWidth),
+                    maxHeight = modelPopupMaxHeight,
+                ),
+                horizontalAlignment = Alignment.End,
+                contentPadding = PaddingValues(vertical = 8.dp),
+                anchorContent = {
+                    Box(modifier = Modifier.widthIn(max = modelTriggerMaxWidth)) {
+                        ModelTriggerContent(
+                            modelLabel = modelShortName,
+                            thinkingLabel = thinkingShortLabel,
+                            speedTier = effectiveSpeedTier,
+                        )
+                    }
+                },
+            ) {
+                ModelThinkingPopoverBody(
+                    settings = settings,
+                    activeTarget = activeTarget,
+                    readyProviders = readyProviders,
+                    thinkingLevels = thinkingLevels,
+                    speedTier = effectiveSpeedTier,
+                    onCycleSpeedTier = {
+                        val supportsUltra = activeTarget?.model?.supportsUltraFast == true
+                        settingsRepository.setSpeedTier(effectiveSpeedTier.next(supportsUltra))
+                    },
+                    onSelectThinking = { level ->
+                        settingsRepository.selectManualReasoningEffort(level)
+                    },
+                    onToggleAdaptiveThinking = {
+                        settingsRepository.setAdaptiveThinking(!settings.adaptiveThinking)
+                    },
+                    onSelectModel = { providerId, modelId ->
+                        settingsRepository.selectModel(providerId, modelId)
+                        activePopup = WorkbenchPopup.None
+                    },
+                    syncingModels = syncingModels,
+                    onSyncRemoteModels = {
+                        if (syncingModels) return@ModelThinkingPopoverBody
+                        val targets = readyProviders.ifEmpty {
+                            settings.providers.filter { provider ->
+                                provider.isEnabled &&
+                                    providerCredentials.hasCredential(provider) &&
+                                    !provider.effectiveProtocol.isVertexAi
+                            }
+                        }.filter { !it.effectiveProtocol.isVertexAi }
+                        if (targets.isEmpty()) {
+                            onShowMessage("请先登录或配置模型提供商")
+                            return@ModelThinkingPopoverBody
+                        }
+                        coroutineScope.launch {
+                            syncingModels = true
+                            val modelClient = io.bk.nekodive.NekoDiveApp.from(context).modelClient
+                            var totalFetched = 0
+                            var totalAdded = 0
+                            var failedCount = 0
+                            var lastError: String? = null
+                            try {
+                                for (provider in targets) {
+                                    try {
+                                        val fetched = withContext(Dispatchers.IO) {
+                                            modelClient.fetchModels(provider)
+                                        }
+                                        val result = settingsRepository.mergeRemoteModels(
+                                            providerId = provider.id,
+                                            fetched = fetched,
+                                            adoptModelIds = null,
+                                        )
+                                        totalFetched += result.fetchedCount
+                                        totalAdded += result.addedCount
+                                    } catch (error: Exception) {
+                                        failedCount++
+                                        lastError = error.message ?: error.javaClass.simpleName
+                                    }
+                                }
+                                val summary = when {
+                                    totalFetched == 0 && failedCount > 0 -> "同步失败：${lastError ?: "请检查网络"}"
+                                    totalAdded > 0 -> "已同步 $totalFetched 个模型，新增 $totalAdded 个"
+                                    failedCount > 0 -> "已同步 $totalFetched 个模型（$failedCount 个提供商失败）"
+                                    else -> "已同步 $totalFetched 个模型，已是最新"
+                                }
+                                onShowMessage(summary)
+                            } finally {
+                                syncingModels = false
+                            }
+                        }
+                    },
+                    onOpenModelSettings = {
+                        activePopup = WorkbenchPopup.None
+                        onOpenSettings(SettingsSubRoute.Models)
+                    },
+                )
+            }
+
+            GlassTransformPopup(
+                show = activePopup == WorkbenchPopup.Display,
+                onDismissRequest = { activePopup = WorkbenchPopup.None },
+                anchor = displayAnchor,
+                backdrop = layerBackdrop,
+                sizing = GlassPopupSizing(minWidth = 200.dp, maxWidth = minOf(270.dp, popupMaxWidth)),
+                horizontalAlignment = Alignment.Start,
+                anchorContent = {
+                    DisplayTargetChipContent(target = settings.engine.displayTarget)
+                },
+            ) {
+                GlassPopupItem(
+                    text = "主屏幕",
+                    icon = NekoIcons.Monitor,
+                    selected = settings.engine.displayTarget == DisplayTarget.MainScreen,
+                    onClick = {
+                        settingsRepository.updateEngine {
+                            it.copy(displayTarget = DisplayTarget.MainScreen)
+                        }
+                        activePopup = WorkbenchPopup.None
+                    },
+                )
+                GlassPopupItem(
+                    text = "虚拟副屏",
+                    icon = NekoIcons.Stack2,
+                    summary = if (permissionHealth.virtualDisplaySupported) {
+                        "在独立副屏中执行"
+                    } else {
+                        "需要 Root 权限"
+                    },
+                    selected = settings.engine.displayTarget == DisplayTarget.VirtualDisplay,
+                    onClick = {
+                        settingsRepository.updateEngine {
+                            it.copy(displayTarget = DisplayTarget.VirtualDisplay)
+                        }
+                        activePopup = WorkbenchPopup.None
+                        if (!permissionHealth.virtualDisplaySupported) {
+                            onShowMessage("需要 Root 权限，仍使用主屏幕")
+                        }
+                    },
+                )
+            }
+
+            GlassDialog(
+                show = showPathDialog,
+                backdrop = layerBackdrop,
+                title = "输入路径",
+                onDismissRequest = { showPathDialog = false },
+            ) {
+                GlassTextField(
+                    state = pathTextState,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = "/sdcard/...",
+                )
+                Spacer(Modifier.height(12.dp))
+                NekoGlassDialogActions(
+                    confirmText = "添加",
+                    onCancel = { showPathDialog = false },
+                    onConfirm = {
+                        val raw = pathTextState.text.toString().trim()
+                        if (raw.isNotEmpty()) {
+                            attachments = attachments + createPathAttachment(raw)
+                        }
+                        showPathDialog = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkbenchTopBar(
+    isCompactWidth: Boolean,
+    isRunning: Boolean,
+    statusLabel: String,
+    hasSession: Boolean,
+    capsuleVisible: Boolean,
+    onOpenCompactNav: (() -> Unit)?,
+    onNewTask: () -> Unit,
+    onToggleOverlayCapsule: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(if (isCompactWidth) 52.dp else 54.dp)
+            .padding(horizontal = if (isCompactWidth) 12.dp else 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (isCompactWidth) 4.dp else 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (isCompactWidth) 6.dp else 8.dp),
+        ) {
+            if (onOpenCompactNav != null) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onOpenCompactNav),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = NekoIcons.PanelLeft,
+                        contentDescription = "展开侧边栏",
+                        tint = scheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = "工作台",
+                color = scheme.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (isRunning) {
+                Text(
+                    text = "/",
+                    color = scheme.onSurfaceVariantActions,
+                    fontSize = 14.sp,
+                )
+                NekoShimmerText(
+                    text = statusLabel,
+                    baseColor = scheme.onSurfaceVariantActions,
+                    highlightColor = scheme.onSurface,
+                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal),
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+        }
+
+        if (hasSession && !isRunning) {
+            NekoTopBarActionButton(
+                icon = NekoIcons.SquarePen,
+                contentDescription = "新建任务",
+                onClick = onNewTask,
+            )
+        }
+
+        NekoTopBarActionButton(
+            icon = NekoIcons.PictureInPictureTop,
+            contentDescription = "悬浮胶囊",
+            tint = if (capsuleVisible) scheme.primary else scheme.onSurface,
+            onClick = onToggleOverlayCapsule,
+        )
+    }
+}
+
+@Composable
+private fun LiveTaskFeed(
+    session: TaskSessionLog?,
+    agentState: AgentRuntimeState,
+    isCompactWidth: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val userBubbleMaxWidth = if (isCompactWidth) 296.dp else 520.dp
+    val listState = rememberLazyListState()
+    val priorSessions = agentState.sessionHistory
+    val stepCount = session?.steps?.size ?: 0
+    val priorStepCount = remember(priorSessions) { priorSessions.sumOf { it.steps.size } }
+    val priorMessages = remember(agentState.conversationMessages, session?.prompt, priorSessions.size) {
+        if (priorSessions.isNotEmpty()) {
+            // Prior turns already carry full prompt, steps, and reply in sessionHistory.
+            emptyList()
+        } else {
+            val raw = agentState.conversationMessages
+            val currentPrompt = session?.prompt?.trim()
+            if (currentPrompt != null && raw.lastOrNull()?.let { it.role == "user" && it.text.trim() == currentPrompt } == true) {
+                raw.dropLast(1)
+            } else {
+                raw
+            }
+        }
+    }
+
+    LaunchedEffect(priorMessages.size, priorSessions.size, priorStepCount, session?.id, stepCount, agentState.streamingReply.length) {
+        if (listState.layoutInfo.totalItemsCount > 0) {
+            listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1)
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = modifier
+            .scrollEndHaptic()
+            .overScrollVertical(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (priorMessages.isNotEmpty()) {
+            items(
+                count = priorMessages.size,
+                key = { idx -> "history_${session?.id ?: "none"}_$idx" },
+            ) { idx ->
+                val msg = priorMessages[idx]
+                val isUser = msg.role != "assistant"
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+                ) {
+                    Card(
+                        modifier = if (isUser) Modifier.widthIn(max = userBubbleMaxWidth) else Modifier.fillMaxWidth(),
+                        cornerRadius = if (isUser) 20.dp else 16.dp,
+                        colors = CardDefaults.defaultColors(
+                            color = if (isUser) scheme.surfaceContainerHigh else scheme.surfaceContainer,
+                        ),
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = msg.text,
+                            color = scheme.onSurface.copy(alpha = 0.88f),
+                            fontSize = 14.5.sp,
+                            lineHeight = 21.sp,
+                        )
+                    }
+                }
+            }
+        }
+        priorSessions.forEach { past ->
+            item(key = "past_prompt_${past.id}") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Card(
+                        modifier = Modifier.widthIn(max = userBubbleMaxWidth),
+                        cornerRadius = 20.dp,
+                        colors = CardDefaults.defaultColors(color = scheme.surfaceContainerHigh),
+                        insideMargin = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = past.prompt,
+                            color = scheme.onSurface,
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                        )
+                    }
+                }
+            }
+            item(key = "past_header_${past.id}") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 2.dp),
+                ) {
+                    Text(
+                        text = statusLabelFor(past.status),
+                        color = scheme.onSurfaceSecondary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = past.modelLabel,
+                        color = scheme.onSurfaceVariantActions,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            itemsIndexedStepLogs(past)
+            val pastReply = past.finalReply.orEmpty()
+            if (pastReply.isNotBlank()) {
+                item(key = "past_reply_${past.id}") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 16.dp,
+                        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Text(
+                            text = pastReply,
+                            color = scheme.onSurface,
+                            fontSize = 14.5.sp,
+                            lineHeight = 22.sp,
+                        )
+                    }
+                }
+            }
+        }
+        if (session != null) {
+            item(key = "user_prompt_${session.id}") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Card(
+                        modifier = Modifier.widthIn(max = userBubbleMaxWidth),
+                        cornerRadius = 20.dp,
+                        colors = CardDefaults.defaultColors(color = scheme.surfaceContainerHigh),
+                        insideMargin = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = session.prompt,
+                            color = scheme.onSurface,
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                        )
+                    }
+                }
+            }
+
+            item(key = "run_header_${session.id}") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 2.dp),
+                ) {
+                    if (agentState.isRunning) {
+                        NekoShimmerText(
+                            text = agentState.statusLabel,
+                            baseColor = scheme.onSurfaceSecondary,
+                            highlightColor = scheme.onSurface,
+                            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+                        )
+                    } else {
+                        Text(
+                            text = statusLabelFor(session.status),
+                            color = scheme.onSurfaceSecondary,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Text(
+                        text = session.modelLabel,
+                        color = scheme.onSurfaceVariantActions,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            itemsIndexedStepLogs(session)
+        }
+
+        val replyText = agentState.streamingReply.ifBlank { session?.finalReply.orEmpty() }
+        if (replyText.isNotBlank()) {
+            item(key = "reply_block") {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 16.dp,
+                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = replyText,
+                        color = scheme.onSurface,
+                        fontSize = 14.5.sp,
+                        lineHeight = 22.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedStepLogs(session: TaskSessionLog) {
+    items(
+        count = session.steps.size,
+        key = { idx -> "${session.id}_step_${idx}_${session.steps[idx].stepIndex}_${session.steps[idx].timestamp}" },
+    ) { idx ->
+        CompactStepRow(step = session.steps[idx])
+    }
+}
+
+@Composable
+private fun CompactStepRow(step: TaskStepLog) {
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = if (step.success) "✓" else "✕",
+            color = if (step.success) scheme.primary else scheme.error,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "#${step.stepIndex} ${step.summary}",
+                    color = scheme.onSurface,
+                    fontSize = 13.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                step.tier?.takeIf { it.isNotBlank() }?.let { tier ->
+                    Text(
+                        text = tier,
+                        color = scheme.onSurfaceVariantActions,
+                        fontSize = 11.5.sp,
+                    )
+                }
+            }
+            step.detail?.takeIf { it.isNotBlank() }?.let { detail ->
+                Text(
+                    text = detail,
+                    color = scheme.onSurfaceSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PendingConfirmationCard(
+    pending: PendingActionConfirmation,
+    onDeny: () -> Unit,
+    onApprove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MiuixTheme.colorScheme
+    Card(
+        modifier = modifier,
+        cornerRadius = 18.dp,
+        colors = CardDefaults.defaultColors(color = scheme.surfaceContainerHigh),
+        insideMargin = PaddingValues(14.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = NekoIcons.Shield,
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "确认操作",
+                color = scheme.onSurface,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = pending.summary,
+            color = scheme.onSurface,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        if (pending.decision.reason.isNotBlank()) {
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = pending.decision.reason,
+                color = scheme.onSurfaceSecondary,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            TextButton(
+                text = "拒绝",
+                onClick = onDeny,
+                minHeight = 38.dp,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                text = "允许",
+                onClick = onApprove,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                minHeight = 38.dp,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ManualTakeoverCard(
+    reason: String,
+    onResume: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MiuixTheme.colorScheme
+    Card(
+        modifier = modifier,
+        cornerRadius = 18.dp,
+        colors = CardDefaults.defaultColors(color = scheme.surfaceContainerHigh),
+        insideMargin = PaddingValues(14.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = NekoIcons.Hand,
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "等待接管",
+                color = scheme.onSurface,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = reason,
+            color = scheme.onSurfaceSecondary,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        TextButton(
+            text = "继续执行",
+            onClick = onResume,
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+            minHeight = 38.dp,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun ComposerBlock(
+    isCompactWidth: Boolean,
+    draftText: String,
+    onDraftChange: (String) -> Unit,
+    attachScreenHint: Boolean,
+    onRemoveScreenHint: () -> Unit,
+    attachments: List<ComposerAttachment>,
+    onRemoveAttachment: (String) -> Unit,
+    confirmationMode: ConfirmationMode,
+    contextUsage: TokenUsage,
+    modelLabel: String,
+    thinkingLabel: String,
+    speedTier: SpeedTier,
+    isRunning: Boolean,
+    voiceState: VoiceInputState,
+    trayAboveComposer: Boolean,
+    displayTarget: DisplayTarget,
+    mcpEnabled: Boolean,
+    plusAnchor: GlassPopupAnchor,
+    confirmationAnchor: GlassPopupAnchor,
+    contextAnchor: GlassPopupAnchor,
+    modelAnchor: GlassPopupAnchor,
+    displayAnchor: GlassPopupAnchor,
+    onPlusClick: () -> Unit,
+    onConfirmationClick: () -> Unit,
+    onContextClick: () -> Unit,
+    onModelClick: () -> Unit,
+    onMicClick: () -> Unit,
+    onCancelVoiceClick: () -> Unit,
+    onPrimaryActionClick: () -> Unit,
+    onDisplayClick: () -> Unit,
+    onOpenMcp: () -> Unit,
+) {
+    val isListening = voiceState.isListening
+    val isVoiceActive = voiceState.isActive
+    val scheme = MiuixTheme.colorScheme
+    val isDark = LocalResolvedDarkMode.current
+    val composerColor = if (isDark) Color(0xFF242429) else Color.White
+    val composerBorder = if (isDark) Color(0xFF2E2E35) else Color(0xFFE6E6E9)
+    val trayColor = if (isDark) Color(0xFF141418) else Color(0xFFF3F3F5)
+    val bottomShadow = remember(isDark) {
+        Shadow(
+            radius = if (isDark) 10.dp else 8.dp,
+            spread = (-3).dp,
+            offset = DpOffset(0.dp, 4.dp),
+            color = Color.Black,
+            alpha = if (isDark) 0.28f else 0.08f,
+        )
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val compactComposer = isCompactWidth || maxWidth < 460.dp
+        val trayHorizontalInset = if (compactComposer) 10.dp else 16.dp
+        val overlapDp = 16.dp
+        val traySection: @Composable () -> Unit = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = trayHorizontalInset)
+                    .zIndex(1f)
+                    .layout { measurable, constraints ->
+                        val overlapPx = overlapDp.roundToPx()
+                        val placeable = measurable.measure(constraints)
+                        layout(placeable.width, (placeable.height - overlapPx).coerceAtLeast(0)) {
+                            placeable.place(0, if (trayAboveComposer) 0 else -overlapPx)
+                        }
+                    }
+                    .squircleSurface(
+                        color = trayColor,
+                        cornerRadius = 22.dp,
+                    )
+                    .horizontalScroll(rememberScrollState())
+                    .padding(
+                        start = 8.dp,
+                        end = 8.dp,
+                        top = if (trayAboveComposer) 6.dp else overlapDp + 6.dp,
+                        bottom = if (trayAboveComposer) overlapDp + 6.dp else 8.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (compactComposer) 4.dp else 10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .glassPopupAnchor(anchor = displayAnchor, cornerRadius = 10.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onDisplayClick)
+                        .glassPopupAnchorContent(displayAnchor),
+                ) {
+                    DisplayTargetChipContent(target = displayTarget)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onOpenMcp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Icon(
+                        imageVector = NekoIcons.Plug,
+                        contentDescription = null,
+                        tint = if (mcpEnabled) scheme.primary else scheme.onSurfaceSecondary,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Text(
+                        text = "MCP 服务",
+                        color = scheme.onSurface.copy(alpha = 0.88f),
+                        fontSize = if (compactComposer) 13.sp else 13.5.sp,
+                        maxLines = 1,
+                    )
+                }
+
+                if (compactComposer) {
+                    Box(
+                        modifier = Modifier
+                            .glassPopupAnchor(anchor = confirmationAnchor, cornerRadius = 10.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onConfirmationClick)
+                            .glassPopupAnchorContent(confirmationAnchor),
+                    ) {
+                        ConfirmationPillContent(mode = confirmationMode)
+                    }
+                }
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (trayAboveComposer) {
+                traySection()
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zIndex(2f)
+                    .dropShadow(
+                        shape = RoundedCornerShape(24.dp),
+                        shadow = bottomShadow,
+                    )
+                    .squircleSurface(
+                        color = composerColor,
+                        cornerRadius = 24.dp,
+                    )
+                    .squircleBorder(
+                        width = 1.dp,
+                        color = composerBorder,
+                        cornerRadius = 24.dp,
+                    )
+                    .padding(
+                        start = if (compactComposer) 12.dp else 14.dp,
+                        end = if (compactComposer) 10.dp else 12.dp,
+                        top = if (isVoiceActive && draftText.isBlank()) 12.dp else if (compactComposer) 12.dp else 14.dp,
+                        bottom = if (isVoiceActive && draftText.isBlank()) 12.dp else 10.dp,
+                    ),
+            ) {
+                AnimatedVisibility(visible = attachScreenHint || attachments.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (attachScreenHint) {
+                            ComposerAttachmentChip(
+                                icon = NekoIcons.ScanEye,
+                                label = "当前屏幕",
+                                highlighted = true,
+                                onRemove = onRemoveScreenHint,
+                            )
+                        }
+                        attachments.forEach { item ->
+                            val chipIcon = when (item.kind) {
+                                AttachmentKind.Image -> NekoIcons.Photo
+                                AttachmentKind.File -> NekoIcons.FileText
+                                AttachmentKind.Folder -> NekoIcons.Folder
+                                AttachmentKind.Path -> NekoIcons.SquarePen
+                            }
+                            ComposerAttachmentChip(
+                                icon = chipIcon,
+                                label = item.displayName,
+                                highlighted = false,
+                                onRemove = { onRemoveAttachment(item.id) },
+                            )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(visible = !isVoiceActive || draftText.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp, max = 148.dp)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.TopStart,
+                    ) {
+                        val inputState = rememberTextFieldState(draftText)
+                        val latestDraftText by rememberUpdatedState(draftText)
+                        val latestOnDraftChange by rememberUpdatedState(onDraftChange)
+                        LaunchedEffect(draftText) {
+                            if (inputState.text.toString() != draftText) {
+                                inputState.setTextAndPlaceCursorAtEnd(draftText)
+                            }
+                        }
+                        LaunchedEffect(inputState) {
+                            snapshotFlow { inputState.text.toString() }.collect { value ->
+                                if (value != latestDraftText) {
+                                    latestOnDraftChange(value)
+                                }
+                            }
+                        }
+                        if (inputState.text.isEmpty()) {
+                            Text(
+                                text = if (isListening) "正在聆听..." else "说点什么...",
+                                color = if (isListening) scheme.primary else scheme.onSurfaceVariantActions,
+                                fontSize = 15.5.sp,
+                                lineHeight = 22.sp,
+                            )
+                        }
+                        BasicTextField(
+                            state = inputState,
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = TextStyle(
+                                color = scheme.onSurface,
+                                fontSize = 15.5.sp,
+                                lineHeight = 22.sp,
+                            ),
+                            cursorBrush = SolidColor(scheme.primary),
+                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(if (isVoiceActive && draftText.isBlank()) 0.dp else 6.dp))
+
+                AnimatedContent(
+                    targetState = isVoiceActive,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                    },
+                    label = "composerFooterMode",
+                ) { recordingMode ->
+                    if (recordingMode) {
+                        DictationRecordingBar(
+                            voiceState = voiceState,
+                            onCancel = onCancelVoiceClick,
+                            onStopConfirm = onMicClick,
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(if (compactComposer) 2.dp else 4.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .glassPopupAnchor(anchor = plusAnchor, cornerRadius = 17.dp)
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onPlusClick)
+                                    .glassPopupAnchorContent(plusAnchor),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PlusButtonContent()
+                            }
+
+                            if (!compactComposer) {
+                                Box(
+                                    modifier = Modifier
+                                        .glassPopupAnchor(anchor = confirmationAnchor, cornerRadius = 10.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(onClick = onConfirmationClick)
+                                        .glassPopupAnchorContent(confirmationAnchor),
+                                ) {
+                                    ConfirmationPillContent(mode = confirmationMode)
+                                }
+                            }
+
+                            // Constrain context + model as one flexible group so mic/send never clip on narrow screens.
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(
+                                    space = if (compactComposer) 2.dp else 4.dp,
+                                    alignment = Alignment.End,
+                                ),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .glassPopupAnchor(anchor = contextAnchor, cornerRadius = 10.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(onClick = onContextClick)
+                                        .glassPopupAnchorContent(contextAnchor),
+                                ) {
+                                    ContextRingContent(usage = contextUsage)
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .widthIn(max = if (compactComposer) 180.dp else 220.dp)
+                                        .glassPopupAnchor(anchor = modelAnchor, cornerRadius = 10.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(onClick = onModelClick)
+                                        .glassPopupAnchorContent(modelAnchor),
+                                ) {
+                                    ModelTriggerContent(
+                                        modelLabel = modelLabel,
+                                        thinkingLabel = thinkingLabel,
+                                        speedTier = speedTier,
+                                    )
+                                }
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onMicClick),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = NekoIcons.Mic,
+                                    contentDescription = "语音输入",
+                                    tint = scheme.onSurfaceSecondary,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+
+                            Spacer(Modifier.width(2.dp))
+
+                            ComposerPrimaryButton(
+                                isRunning = isRunning,
+                                onClick = onPrimaryActionClick,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!trayAboveComposer) {
+                traySection()
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlusButtonContent() {
+    Icon(
+        imageVector = NekoIcons.Plus,
+        contentDescription = "添加附件",
+        tint = MiuixTheme.colorScheme.onSurfaceSecondary,
+        modifier = Modifier.size(20.dp),
+    )
+}
+
+@Composable
+private fun ConfirmationPillContent(mode: ConfirmationMode) {
+    Text(
+        text = confirmationModeLabel(mode),
+        color = MiuixTheme.colorScheme.primary,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+    )
+}
+
+@Composable
+private fun ContextRingContent(usage: TokenUsage) {
+    val scheme = MiuixTheme.colorScheme
+    val isDark = LocalResolvedDarkMode.current
+    val used = usage.totalTokens > 0
+    val remaining = 1f - usage.usageFraction
+    val trackColor = scheme.onSurface.copy(alpha = if (isDark) 0.30f else 0.22f)
+    val ringColor = contextRemainingColor(remaining)
+
+    Row(
+        modifier = Modifier
+            .height(34.dp)
+            .padding(horizontal = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        // 圆环描边严格内缩 halfStroke，避免溢出画布导致宽高不对称与视觉偏心。
+        Canvas(modifier = Modifier.size(14.dp)) {
+            val strokePx = 1.75.dp.toPx()
+            val inset = strokePx / 2f
+            val arcSize = Size(size.width - strokePx, size.height - strokePx)
+            val topLeft = Offset(inset, inset)
+            drawArc(
+                color = trackColor,
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx),
+            )
+            if (used) {
+                drawArc(
+                    color = ringColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f * usage.usageFraction.coerceIn(0.03f, 1f),
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                )
+            }
+        }
+        if (used) {
+            Text(
+                text = "${(remaining * 100f).roundToInt().coerceIn(0, 100)}%",
+                color = scheme.onSurfaceVariantSummary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComposerAttachmentChip(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    highlighted: Boolean,
+    onRemove: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val containerColor = if (highlighted) scheme.tertiaryContainer else scheme.secondaryContainer
+    val contentColor = if (highlighted) scheme.onTertiaryContainer else scheme.onSurface
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(containerColor)
+            .clickable(onClick = onRemove)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            text = label,
+            color = contentColor,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 160.dp),
+        )
+        Icon(
+            imageVector = NekoIcons.X,
+            contentDescription = "移除",
+            tint = contentColor,
+            modifier = Modifier.size(13.dp),
+        )
+    }
+}
+
+private val ClearContextPink = androidx.compose.ui.graphics.Color(0xFFF26D85)
+
+/** 剩余上下文充足时使用主题色，接近上限时依次切换为警示色与错误色。 */
+@Composable
+private fun contextRemainingColor(remaining: Float): androidx.compose.ui.graphics.Color {
+    val scheme = MiuixTheme.colorScheme
+    return when {
+        remaining <= 0.1f -> scheme.error
+        remaining <= 0.3f -> androidx.compose.ui.graphics.Color(0xFFF5A623)
+        else -> scheme.primary
+    }
+}
+
+@Composable
+private fun ModelTriggerContent(
+    modelLabel: String,
+    thinkingLabel: String,
+    speedTier: SpeedTier = SpeedTier.STANDARD,
+) {
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .height(34.dp)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = modelLabel,
+            color = scheme.onSurface,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (speedTier != SpeedTier.STANDARD) {
+            Icon(
+                imageVector = if (speedTier == SpeedTier.ULTRA_FAST) NekoIcons.DoubleBolt else NekoIcons.Bolt,
+                contentDescription = speedTier.label,
+                tint = if (speedTier == SpeedTier.ULTRA_FAST) Color(0xFFD97706) else scheme.primary,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+        if (thinkingLabel.isNotEmpty()) {
+            Text(
+                text = thinkingLabel,
+                color = scheme.onSurfaceSecondary,
+                fontSize = 12.5.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DisplayTargetChipContent(target: DisplayTarget) {
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Icon(
+            imageVector = if (target == DisplayTarget.MainScreen) NekoIcons.Monitor else NekoIcons.Stack2,
+            contentDescription = null,
+            tint = scheme.onSurfaceSecondary,
+            modifier = Modifier.size(17.dp),
+        )
+        Text(
+            text = if (target == DisplayTarget.MainScreen) "主屏幕" else "虚拟副屏",
+            color = scheme.onSurface.copy(alpha = 0.88f),
+            fontSize = 13.5.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun ContextUsagePopoverBody(
+    usage: TokenUsage,
+    onClearContext: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val used = usage.totalTokens > 0
+    val remaining = 1f - usage.usageFraction
+    val remainingTokens = (usage.contextLimit - usage.totalTokens).coerceAtLeast(0)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "上下文",
+                color = scheme.onSurface,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = if (used) "剩余 ${(remaining * 100f).roundToInt().coerceIn(0, 100)}%" else "未使用",
+                color = if (used) contextRemainingColor(remaining) else scheme.onSurfaceVariantSummary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 10.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(scheme.secondaryContainer),
+        ) {
+            if (used) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(usage.usageFraction.coerceIn(0.02f, 1f))
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(contextRemainingColor(remaining)),
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PopoverStatRow("已使用", "${formatTokens(usage.totalTokens)} / ${formatTokens(usage.contextLimit)}")
+            PopoverStatRow("剩余", formatTokens(remainingTokens))
+            PopoverStatRow("输入", formatTokens(usage.inputTokens))
+            PopoverStatRow("缓存命中", formatTokens(usage.cachedTokens))
+            PopoverStatRow("输出", formatTokens(usage.outputTokens))
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onClearContext,
+            minWidth = 0.dp,
+            minHeight = 36.dp,
+            cornerRadius = 12.dp,
+            colors = ButtonDefaults.buttonColors(color = ClearContextPink.copy(alpha = 0.14f)),
+            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = "清空上下文",
+                color = ClearContextPink,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PopoverStatRow(
+    label: String,
+    value: String,
+) {
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            color = scheme.onSurfaceVariantSummary,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = value,
+            color = scheme.onSurface.copy(alpha = 0.85f),
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            textAlign = TextAlign.End,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModelThinkingPopoverBody(
+    settings: AppSettings,
+    activeTarget: ProviderModelTarget?,
+    readyProviders: List<ProviderSetting>,
+    thinkingLevels: List<ReasoningEffort>,
+    speedTier: SpeedTier,
+    onCycleSpeedTier: () -> Unit,
+    onSelectThinking: (ReasoningEffort) -> Unit,
+    onToggleAdaptiveThinking: () -> Unit,
+    onSelectModel: (providerId: String, modelEntryId: String) -> Unit,
+    syncingModels: Boolean,
+    onSyncRemoteModels: () -> Unit,
+    onOpenModelSettings: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val currentEffort = settings.effectiveReasoningEffort()
+    val showSpeedToggle = activeTarget?.isOpenAiModel == true && activeTarget.isSkydiveModel == false
+    val showThinking = activeTarget != null && thinkingLevels.isNotEmpty()
+    val adaptiveEnabled = settings.adaptiveThinking && activeTarget?.isSkydiveModel == false
+    // GlassTransformPopup 内部自带纵向滚动容器，此处禁止再嵌套 verticalScroll。
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (showSpeedToggle) {
+            val isUltra = speedTier == SpeedTier.ULTRA_FAST
+            val isFast = speedTier == SpeedTier.FAST
+            val isActive = speedTier != SpeedTier.STANDARD
+            val activeTint = if (isUltra) Color(0xFFD97706) else scheme.primary
+            val activeBg = if (isUltra) Color(0x26F59E0B) else scheme.primary.copy(alpha = 0.14f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onCycleSpeedTier)
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "快速模式",
+                        color = scheme.onSurface,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    if (isActive) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(activeBg)
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = speedTier.label,
+                                color = activeTint,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(if (isActive) activeBg else scheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (isUltra) NekoIcons.DoubleBolt else NekoIcons.Bolt,
+                        contentDescription = when {
+                            isUltra -> "UltraFast"
+                            isFast -> "Fast"
+                            else -> "标准"
+                        },
+                        tint = if (isActive) activeTint else scheme.onSurfaceVariantActions,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+
+        if (showThinking) {
+            Text(
+                text = "推理强度",
+                color = scheme.onSurfaceVariantSummary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(
+                    start = 18.dp,
+                    end = 18.dp,
+                    top = if (showSpeedToggle) 6.dp else 4.dp,
+                    bottom = 4.dp,
+                ),
+            )
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (!activeTarget.isSkydiveModel) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (adaptiveEnabled) scheme.primary else scheme.secondaryContainer)
+                            .clickable(onClick = onToggleAdaptiveThinking)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = "自适应",
+                            color = if (adaptiveEnabled) scheme.onPrimary else scheme.onSurface,
+                            fontSize = 12.sp,
+                            fontWeight = if (adaptiveEnabled) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                thinkingLevels.forEach { level ->
+                    val selected = !adaptiveEnabled && level == currentEffort
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) scheme.primary else scheme.secondaryContainer)
+                            .clickable { onSelectThinking(level) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = level.label,
+                            color = if (selected) scheme.onPrimary else scheme.onSurface,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showSpeedToggle || showThinking) {
+            PopupSectionDivider()
+        }
+
+        if (readyProviders.isEmpty()) {
+            Text(
+                text = "暂无已配置或已授权的模型",
+                color = scheme.onSurfaceVariantSummary,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+            )
+        } else {
+            readyProviders.forEachIndexed { groupIdx, provider ->
+                if (groupIdx > 0) {
+                    PopupSectionDivider()
+                }
+                Text(
+                    text = provider.name,
+                    color = scheme.onSurfaceVariantActions,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
+                )
+                provider.models
+                    .filter { model ->
+                        model.isEnabled &&
+                            (!SkydiveModels.isSkydiveModelId(model.modelId) || provider.accountProfile == AccountProfile.OPENAI_CODEX)
+                    }
+                    .sortedBy { it.sortOrder }
+                    .forEach { model ->
+                        GlassPopupItem(
+                            text = model.displayName,
+                            selected = provider.id == activeTarget?.provider?.id && model.id == activeTarget.model.id,
+                            onClick = { onSelectModel(provider.id, model.id) },
+                        )
+                    }
+            }
+        }
+
+        PopupSectionDivider()
+        GlassPopupItem(
+            text = if (syncingModels) "同步远端模型中..." else "同步远端模型",
+            icon = NekoIcons.Refresh,
+            enabled = !syncingModels,
+            onClick = onSyncRemoteModels,
+        )
+        GlassPopupItem(
+            text = "管理模型提供商",
+            icon = NekoIcons.Settings,
+            showArrow = true,
+            onClick = onOpenModelSettings,
+        )
+    }
+}
+
+@Composable
+private fun PopupSectionDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = GlassPopupDefaults.DividerPaddingHorizontal,
+                vertical = GlassPopupDefaults.DividerPaddingVertical,
+            )
+            .height(GlassPopupDefaults.DividerThickness)
+            .background(MiuixTheme.colorScheme.dividerLine),
+    )
+}
+
+@Composable
+private fun DictationRecordingBar(
+    voiceState: VoiceInputState,
+    onCancel: () -> Unit,
+    onStopConfirm: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val isDark = LocalResolvedDarkMode.current
+    val isTranscribing = voiceState.isTranscribing
+    val cancelBg = if (isDark) Color(0xFF323239) else Color(0xFFF0F0F3)
+    val confirmBg = if (isDark) Color.White else Color(0xFF141418)
+    val confirmTint = if (isDark) Color(0xFF141418) else Color.White
+    val barActiveColor = if (isDark) Color(0xFFE5E5EA) else Color(0xFF1C1C1E)
+    val barIdleColor = if (isDark) Color(0xFF5A5A63) else Color(0xFFC7C7CC)
+
+    val transition = rememberInfiniteTransition(label = "dictationWave")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "dictationPhase",
+    )
+    val spinAngle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "dictationSpin",
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(cancelBg)
+                .clickable(onClick = onCancel),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = NekoIcons.X,
+                contentDescription = "取消录音",
+                tint = scheme.onSurfaceSecondary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(34.dp)
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isTranscribing) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "转写中...",
+                        color = scheme.onSurfaceVariantSummary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            } else {
+                val levels = voiceState.waveformLevels
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val barWidthPx = 2.4.dp.toPx()
+                    val gapPx = 3.2.dp.toPx()
+                    val stepPx = barWidthPx + gapPx
+                    val count = ((size.width + gapPx) / stepPx).toInt().coerceIn(12, 80)
+                    val totalW = count * barWidthPx + (count - 1) * gapPx
+                    val startX = (size.width - totalW) * 0.5f
+                    val centerY = size.height * 0.5f
+                    val maxHalf = size.height * 0.44f
+                    val minHalf = 1.6.dp.toPx()
+
+                    for (i in 0 until count) {
+                        val rawLevel = if (levels.isNotEmpty()) {
+                            val idx = (levels.size - count + i)
+                            if (idx < 0) 0f else levels[idx.coerceIn(0, levels.lastIndex)]
+                        } else {
+                            0f
+                        }
+                        val idlePulse = ((sin(phase + i * 0.38f) + 1f) * 0.035f)
+                        val level = maxOf(rawLevel, idlePulse).coerceIn(0f, 1f)
+                        val half = minHalf + (maxHalf - minHalf) * level
+                        val x = startX + i * stepPx
+                        drawLine(
+                            color = if (rawLevel > 0.06f) barActiveColor else barIdleColor,
+                            start = Offset(x + barWidthPx * 0.5f, centerY - half),
+                            end = Offset(x + barWidthPx * 0.5f, centerY + half),
+                            strokeWidth = barWidthPx,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = formatElapsedDuration(voiceState.elapsedMs),
+            color = scheme.onSurfaceVariantSummary,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            modifier = Modifier.padding(end = 2.dp),
+        )
+
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(confirmBg)
+                .clickable(onClick = onStopConfirm),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isTranscribing) {
+                Canvas(modifier = Modifier.size(16.dp)) {
+                    drawArc(
+                        color = confirmTint.copy(alpha = 0.25f),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                    drawArc(
+                        color = confirmTint,
+                        startAngle = spinAngle,
+                        sweepAngle = 110f,
+                        useCenter = false,
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                }
+            } else {
+                Icon(
+                    imageVector = NekoIcons.Check,
+                    contentDescription = "结束并转写",
+                    tint = confirmTint,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun formatElapsedDuration(elapsedMs: Long): String {
+    val totalSec = (elapsedMs / 1000L).coerceAtLeast(0L)
+    val min = totalSec / 60L
+    val sec = totalSec % 60L
+    return String.format(Locale.getDefault(), "%d:%02d", min, sec)
+}
+
+@Composable
+private fun ComposerPrimaryButton(
+    isRunning: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val bgColor = if (isRunning) scheme.errorContainer else scheme.primary
+
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(bgColor)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedContent(
+            targetState = isRunning,
+            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
+            label = "composerAction",
+        ) { running ->
+            if (running) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(scheme.error),
+                )
+            } else {
+                Icon(
+                    imageVector = NekoIcons.Send,
+                    contentDescription = "发送任务",
+                    tint = scheme.onPrimary,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun formatTokens(count: Int): String =
+    String.format(Locale.getDefault(), "%,d", count.coerceAtLeast(0))
+
+@Composable
+private fun HitokotoBanner(
+    quote: HitokotoQuote?,
+    centered: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MiuixTheme.colorScheme
+    AnimatedContent(
+        targetState = quote,
+        transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },
+        modifier = modifier,
+        label = "hitokotoBanner",
+    ) { current ->
+        if (current != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
+                Text(
+                    text = current.text,
+                    color = scheme.onSurface,
+                    fontSize = if (centered) 21.sp else 22.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 30.sp,
+                    letterSpacing = (-0.3).sp,
+                    textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!current.source.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "— ${current.source}",
+                        color = scheme.onSurfaceVariantSummary,
+                        fontSize = 12.5.sp,
+                        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            Spacer(Modifier.height(36.dp))
+        }
+    }
+}
+
+private fun confirmationModeLabel(mode: ConfirmationMode): String = when (mode) {
+    ConfirmationMode.AskWhenNeeded -> "按需询问"
+    ConfirmationMode.AutoExecute -> "自动执行"
+    ConfirmationMode.ObserveOnly -> "仅观察"
+}
+
+private fun statusLabelFor(status: TaskSessionStatus): String = when (status) {
+    TaskSessionStatus.Running -> "运行中"
+    TaskSessionStatus.WaitingTakeover -> "待接管"
+    TaskSessionStatus.WaitingConfirmation -> "待确认"
+    TaskSessionStatus.Completed -> "已完成"
+    TaskSessionStatus.Failed -> "失败"
+    TaskSessionStatus.Cancelled -> "已取消"
+}

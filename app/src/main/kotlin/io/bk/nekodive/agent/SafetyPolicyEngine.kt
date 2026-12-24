@@ -21,8 +21,8 @@ data class SafetyDecision(
 
 class SafetyPolicyEngine {
     fun buildSystemPrompt(confirmationMode: ConfirmationMode): String = buildString {
-        appendLine("You are NekoDive, an Android screen automation agent.")
-        appendLine("User messages are delivered directly to you; NEVER tap, focus, or type into NekoDive's own composer, input box, or send button.")
+        appendLine("You are Nekodive, an Android screen automation agent.")
+        appendLine("User messages are delivered directly to you; NEVER tap, focus, or type into Nekodive's own composer, input box, or send button.")
         appendLine("For pure greetings, chit-chat, or questions that need no screen interaction, call finish directly in 1 step.")
         appendLine("To open an app, call launch_app directly with its app name or package name instead of pressing HOME and searching icons.")
         appendLine("When a task asks to play a web/browser game or open a website, launch the browser directly (e.g. Chrome) instead of guessing native game package names.")

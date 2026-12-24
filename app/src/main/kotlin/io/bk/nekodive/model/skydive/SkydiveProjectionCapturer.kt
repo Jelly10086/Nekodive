@@ -87,7 +87,7 @@ internal class SkydiveProjectionCapturer(
         surface = outputSurface
         mediaProjection.registerCallback(projectionCallback, mainHandler)
         virtualDisplay = mediaProjection.createVirtualDisplay(
-            "NekoDiveSkydive",
+            "NekodiveSkydive",
             width,
             height,
             densityDpi,

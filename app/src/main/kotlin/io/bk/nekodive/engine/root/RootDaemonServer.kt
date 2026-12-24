@@ -563,7 +563,7 @@ object RootDaemonServer {
 
             val reader = ImageReader.newInstance(reqW, reqH, PixelFormat.RGBA_8888, 2)
             val created = try {
-                createSystemVirtualDisplay("NekoDive-Virtual", reqW, reqH, reqDpi, reader.surface)
+                createSystemVirtualDisplay("Nekodive-Virtual", reqW, reqH, reqDpi, reader.surface)
             } catch (t: Throwable) {
                 reader.close()
                 return errorResponse(id, "virtual_display_failed:${t.javaClass.simpleName}:${t.message}")

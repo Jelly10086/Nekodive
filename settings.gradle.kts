@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NekoDive"
+rootProject.name = "Nekodive"
 include(":app")

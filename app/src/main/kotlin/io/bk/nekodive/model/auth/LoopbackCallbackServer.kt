@@ -53,11 +53,11 @@ internal class LoopbackCallbackServer(port: Int) : Closeable {
         }
         val url = "http://$LOOPBACK_HOST${parts[1]}".toHttpUrlOrNull()
         if (url == null || url.queryParameter("state") != expectedState) {
-            respond(socket, "400 Bad Request", "授权回调无效，请回到 NekoDive 重试。")
+            respond(socket, "400 Bad Request", "授权回调无效，请回到 Nekodive 重试。")
             return null
         }
         url.queryParameter("error")?.let { error ->
-            respond(socket, "200 OK", "授权未完成，请回到 NekoDive 重试。")
+            respond(socket, "200 OK", "授权未完成，请回到 Nekodive 重试。")
             throw ProviderAuthException(
                 if (error == "access_denied") "oauth_access_denied" else "oauth_authorization_failed",
                 if (error == "access_denied") "登录未获授权" else "授权失败，请重试",
@@ -68,7 +68,7 @@ internal class LoopbackCallbackServer(port: Int) : Closeable {
             respond(socket, "400 Bad Request", "授权回调缺少授权码。")
             return null
         }
-        respond(socket, "200 OK", "授权已返回，请回到 NekoDive 完成登录。")
+        respond(socket, "200 OK", "授权已返回，请回到 Nekodive 完成登录。")
         return code
     }
 

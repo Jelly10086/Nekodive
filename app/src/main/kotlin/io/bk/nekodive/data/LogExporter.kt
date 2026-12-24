@@ -30,7 +30,7 @@ object LogExporter {
 
     fun generateZipFileName(nowMs: Long = System.currentTimeMillis()): String {
         val stamp = SimpleDateFormat(FILE_TIME_PATTERN, Locale.US).format(Date(nowMs))
-        return "NekoDive_logs_$stamp.zip"
+        return "Nekodive_logs_$stamp.zip"
     }
 
     fun formatTimestamp(epochMs: Long): String =

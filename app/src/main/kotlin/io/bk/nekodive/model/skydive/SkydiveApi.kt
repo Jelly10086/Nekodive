@@ -124,7 +124,7 @@ object SkydiveApi {
             .header("Accept", "application/json")
             .header("Content-Type", "application/json")
             .header("X-Skydive-Preview", "1")
-            .header("User-Agent", "NekoDive/${BuildConfig.VERSION_NAME}")
+            .header("User-Agent", "Nekodive/${BuildConfig.VERSION_NAME}")
             .post(body.toRequestBody())
             .build()
 

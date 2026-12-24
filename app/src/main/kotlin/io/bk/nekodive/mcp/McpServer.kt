@@ -177,7 +177,7 @@ class McpServer(
         if (method == "GET" && path == HEALTH_PATH) {
             val body = buildJsonObject {
                 put("status", "ok")
-                put("name", "NekoDive")
+                put("name", "Nekodive")
                 put("version", BuildConfig.VERSION_NAME)
             }.toString()
             writeRawResponse(socket, "200 OK", "application/json; charset=utf-8", body.toByteArray(Charsets.UTF_8))
@@ -272,7 +272,7 @@ class McpServer(
                     put(
                         "serverInfo",
                         buildJsonObject {
-                            put("name", "NekoDive")
+                            put("name", "Nekodive")
                             put("version", BuildConfig.VERSION_NAME)
                         },
                     )

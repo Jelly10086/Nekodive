@@ -214,10 +214,10 @@ jobs:
           mkdir -p dist
           if [ "$SIGNED" = "true" ]; then
             SRC_APK="app/build/outputs/apk/release/app-release.apk"
-            OUT_NAME="NekoDive-v${VERSION_NAME}-release.apk"
+            OUT_NAME="Nekodive-v${VERSION_NAME}-release.apk"
           else
             SRC_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-            OUT_NAME="NekoDive-v${VERSION_NAME}-unsigned.apk"
+            OUT_NAME="Nekodive-v${VERSION_NAME}-unsigned.apk"
           fi
           cp "$SRC_APK" "dist/${OUT_NAME}"
 
@@ -286,7 +286,7 @@ jobs:
             exit 1
           fi
           {
-            echo "## NekoDive ${RELEASE_TAG}"
+            echo "## Nekodive ${RELEASE_TAG}"
             echo
             echo "- Version: \`${VERSION_NAME}\` (\`versionCode ${VERSION_CODE}\`)"
             echo "- APK: \`${APK_FILE}\`"
@@ -302,7 +302,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.notes.outputs.tag }}
-          name: NekoDive ${{ steps.notes.outputs.tag }}
+          name: Nekodive ${{ steps.notes.outputs.tag }}
           body_path: release-notes.md
           generate_release_notes: true
           files: |

@@ -257,7 +257,7 @@ fun LogsScreen(
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "application/zip"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_SUBJECT, "NekoDive Logs")
+                    putExtra(Intent.EXTRA_SUBJECT, "Nekodive Logs")
                     clipData = ClipData.newRawUri("nekodive_logs", uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -527,7 +527,7 @@ fun LogsScreen(
                         } else {
                             LogExporter.formatAllRuntimeLogs(filteredRuntimeLogs.asReversed())
                         }
-                        copyText("NekoDive Logs", content)
+                        copyText("Nekodive Logs", content)
                     },
                 )
                 PopupHairline()

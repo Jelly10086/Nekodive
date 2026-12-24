@@ -568,7 +568,7 @@ class VoiceInputController(context: Context) {
                 isListening = false,
                 isTranscribing = false,
                 isRecordingAudio = false,
-                errorMessage = "请打开 NekoDive 后再使用语音输入",
+                errorMessage = "请打开 Nekodive 后再使用语音输入",
             )
             stopInternal(deliverResult = false)
         }

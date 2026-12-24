@@ -171,7 +171,7 @@ class ProviderTransport(
         val customHeaders = provider.customHeaders + modelHeaders
         if (profile != null) {
             require(customHeaders.none { CustomHeaders.isAccountManaged(it.name) }) {
-                "账号连接的认证与路由请求头由 NekoDive 管理，不能自定义覆盖"
+                "账号连接的认证与路由请求头由 Nekodive 管理，不能自定义覆盖"
             }
         }
         CustomHeaders.mergeInto(builder, customHeaders)
@@ -237,7 +237,7 @@ class ProviderTransport(
     }
 
     private companion object {
-        const val USER_AGENT = "NekoDive"
+        const val USER_AGENT = "Nekodive"
 
         /** 订阅代理据此校验协议兼容版本。 */
         const val GROK_PROTOCOL_VERSION = "1.0.77"

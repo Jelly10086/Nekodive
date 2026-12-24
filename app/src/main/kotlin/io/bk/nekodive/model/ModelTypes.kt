@@ -126,6 +126,8 @@ data class ModelTurnRequest(
     val audioWavBytes: ByteArray? = null,
     val maxOutputTokens: Int = DEFAULT_MAX_OUTPUT_TOKENS,
     val speedTier: io.bk.nekodive.data.provider.SpeedTier = io.bk.nekodive.data.provider.SpeedTier.STANDARD,
+    val includeTools: Boolean = true,
+    val includeProviderSystemPrompt: Boolean = true,
 ) {
     /** 模型声明的输出上限优先，未知时使用默认值。 */
     val effectiveMaxOutputTokens: Int
@@ -145,6 +147,7 @@ data class ModelTurnResult(
     val replyText: String,
     val actions: List<AgentAction>,
     val usage: TokenUsage = TokenUsage(),
+    val truncated: Boolean = false,
 )
 
 internal data class ToolSchemaSpec(

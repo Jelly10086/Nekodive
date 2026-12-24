@@ -52,7 +52,12 @@ internal class OpenAiChatCompletionsClient(
                     usage["prompt_tokens_details"].asObject()?.int("cached_tokens")?.let { acc.cachedTokens = it }
                     usage.int("completion_tokens")?.let { acc.outputTokens = it }
                 }
-                val delta = (root["choices"] as? JsonArray)?.firstOrNull().asObject()?.get("delta").asObject()
+                val choice = (root["choices"] as? JsonArray)?.firstOrNull().asObject()
+                    ?: return@readServerSentEvents
+                if (choice.str("finish_reason") == "length") {
+                    acc.truncated = true
+                }
+                val delta = choice["delta"].asObject()
                     ?: return@readServerSentEvents
                 acc.appendText(delta.str("content").orEmpty(), onTextDelta)
                 (delta["tool_calls"] as? JsonArray)?.forEach { element ->
@@ -81,6 +86,7 @@ internal class OpenAiChatCompletionsClient(
         if (request.target.isOpenAiModel) {
             request.speedTier.wireValue?.let { put("service_tier", it) }
         }
+        val normalized = request.normalizedMessages(strictAlternation = false)
         put(
             "messages",
             buildJsonArray {
@@ -92,7 +98,7 @@ internal class OpenAiChatCompletionsClient(
                         },
                     )
                 }
-                request.history.forEach { message ->
+                normalized.history.forEach { message ->
                     add(
                         buildJsonObject {
                             put("role", if (message.role == "assistant") "assistant" else "user")
@@ -106,7 +112,7 @@ internal class OpenAiChatCompletionsClient(
                         put(
                             "content",
                             buildJsonArray {
-                                val text = request.userText()
+                                val text = normalized.currentUserText
                                 if (text.isNotEmpty()) {
                                     add(
                                         buildJsonObject {
@@ -137,26 +143,28 @@ internal class OpenAiChatCompletionsClient(
                 )
             },
         )
-        put(
-            "tools",
-            buildJsonArray {
-                AgentToolCatalog.specs.forEach { spec ->
-                    add(
-                        buildJsonObject {
-                            put("type", "function")
-                            put(
-                                "function",
-                                buildJsonObject {
-                                    put("name", spec.name)
-                                    put("description", spec.description)
-                                    put("parameters", spec.parameters)
-                                },
-                            )
-                        },
-                    )
-                }
-            },
-        )
+        if (request.includeTools) {
+            put(
+                "tools",
+                buildJsonArray {
+                    AgentToolCatalog.specs.forEach { spec ->
+                        add(
+                            buildJsonObject {
+                                put("type", "function")
+                                put(
+                                    "function",
+                                    buildJsonObject {
+                                        put("name", spec.name)
+                                        put("description", spec.description)
+                                        put("parameters", spec.parameters)
+                                    },
+                                )
+                            },
+                        )
+                    }
+                },
+            )
+        }
     }
 
     /** 默认档位不传参数交给服务端决定；OpenRouter 使用对象形式，其余兼容接口使用 `reasoning_effort`。 */

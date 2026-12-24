@@ -408,6 +408,10 @@ class MainActivity : ComponentActivity() {
                                                         app.agentOrchestrator.resumeAfterTakeover()
                                                     },
                                                     onClearContext = { app.agentOrchestrator.clearContext() },
+                                                    onCompactContext = { app.agentOrchestrator.compactContext() },
+                                                    onDismissCompactionNotice = {
+                                                        app.agentOrchestrator.dismissCompactionNotice()
+                                                    },
                                                     onToggleVoiceInput = ::handleToggleVoiceInput,
                                                     onCancelVoiceInput = { app.voiceInputController.cancel() },
                                                     onOpenSettings = { route ->

@@ -34,6 +34,9 @@ data class ConversationRecord(
     val lastCachedTokens: Int = 0,
     val lastOutputTokens: Int = 0,
     val lastContextLimit: Int = 128_000,
+    val contextSummary: String? = null,
+    val compactedUpToIndex: Int = 0,
+    val compactedCount: Int = 0,
 ) {
     fun restoredUsage(): TokenUsage = TokenUsage(
         inputTokens = lastInputTokens,
@@ -85,6 +88,9 @@ class ConversationRepository(context: Context) {
         messages: List<ConversationMessage> = emptyList(),
         lastSession: TaskSessionLog? = null,
         sessions: List<TaskSessionLog> = listOfNotNull(lastSession),
+        contextSummary: String? = null,
+        compactedUpToIndex: Int = 0,
+        compactedCount: Int = 0,
     ): ConversationRecord {
         val now = System.currentTimeMillis()
         val boundedSessions = sessions.takeLast(MAX_SESSIONS_PER_CONVERSATION)
@@ -96,6 +102,9 @@ class ConversationRepository(context: Context) {
             messages = messages,
             lastSession = boundedSessions.lastOrNull() ?: lastSession,
             sessions = boundedSessions,
+            contextSummary = contextSummary,
+            compactedUpToIndex = compactedUpToIndex.coerceIn(0, messages.size),
+            compactedCount = compactedCount.coerceAtLeast(0),
         )
         synchronized(lock) {
             _conversations.value = (listOf(record) + _conversations.value)
@@ -112,6 +121,10 @@ class ConversationRepository(context: Context) {
         lastSession: TaskSessionLog?,
         lastUsage: TokenUsage? = null,
         sessions: List<TaskSessionLog>? = null,
+        contextSummary: String? = null,
+        compactedUpToIndex: Int? = null,
+        compactedCount: Int? = null,
+        updateCompaction: Boolean = false,
     ) {
         val now = System.currentTimeMillis()
         var changed = false
@@ -127,6 +140,17 @@ class ConversationRepository(context: Context) {
                         }
                         else -> record.sessions
                     }
+                    val nextSummary = if (updateCompaction) contextSummary else record.contextSummary
+                    val nextCompactedIndex = if (updateCompaction) {
+                        (compactedUpToIndex ?: 0).coerceIn(0, messages.size)
+                    } else {
+                        record.compactedUpToIndex.coerceIn(0, messages.size)
+                    }
+                    val nextCompactedCount = if (updateCompaction) {
+                        (compactedCount ?: 0).coerceAtLeast(0)
+                    } else {
+                        record.compactedCount
+                    }
                     record.copy(
                         updatedAt = now,
                         messages = messages,
@@ -136,6 +160,9 @@ class ConversationRepository(context: Context) {
                         lastCachedTokens = lastUsage?.takeIf { it.totalTokens > 0 }?.cachedTokens ?: record.lastCachedTokens,
                         lastOutputTokens = lastUsage?.takeIf { it.totalTokens > 0 }?.outputTokens ?: record.lastOutputTokens,
                         lastContextLimit = lastUsage?.takeIf { it.contextLimit > 0 }?.contextLimit ?: record.lastContextLimit,
+                        contextSummary = nextSummary,
+                        compactedUpToIndex = nextCompactedIndex,
+                        compactedCount = nextCompactedCount,
                     )
                 } else {
                     record

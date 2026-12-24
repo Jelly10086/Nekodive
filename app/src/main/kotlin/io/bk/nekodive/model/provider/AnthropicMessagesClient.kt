@@ -71,7 +71,12 @@ internal class AnthropicMessagesClient(
                         toolName = null
                         toolInput.clear()
                     }
-                    "message_delta" -> root["usage"].asObject()?.int("output_tokens")?.let { acc.outputTokens = it }
+                    "message_delta" -> {
+                        root["usage"].asObject()?.int("output_tokens")?.let { acc.outputTokens = it }
+                        if (root["delta"].asObject()?.str("stop_reason") == "max_tokens") {
+                            acc.truncated = true
+                        }
+                    }
                     "error" -> {
                         val error = root["error"].asObject() ?: root
                         throw ProviderRequestException("模型返回错误：${error.str("message") ?: "未知错误"}")
@@ -88,10 +93,11 @@ internal class AnthropicMessagesClient(
         put("max_tokens", request.effectiveMaxOutputTokens)
         if (systemPrompt.isNotBlank()) put("system", systemPrompt)
         applyThinking(request, baseUrl)
+        val normalized = request.normalizedMessages(strictAlternation = true)
         put(
             "messages",
             buildJsonArray {
-                request.history.forEach { message ->
+                normalized.history.forEach { message ->
                     add(
                         buildJsonObject {
                             put("role", if (message.role == "assistant") "assistant" else "user")
@@ -135,7 +141,7 @@ internal class AnthropicMessagesClient(
                                         },
                                     )
                                 }
-                                val text = request.userText()
+                                val text = normalized.currentUserText
                                 if (text.isNotEmpty()) {
                                     add(
                                         buildJsonObject {
@@ -150,20 +156,22 @@ internal class AnthropicMessagesClient(
                 )
             },
         )
-        put(
-            "tools",
-            buildJsonArray {
-                AgentToolCatalog.specs.forEach { spec ->
-                    add(
-                        buildJsonObject {
-                            put("name", spec.name)
-                            put("description", spec.description)
-                            put("input_schema", spec.parameters)
-                        },
-                    )
-                }
-            },
-        )
+        if (request.includeTools) {
+            put(
+                "tools",
+                buildJsonArray {
+                    AgentToolCatalog.specs.forEach { spec ->
+                        add(
+                            buildJsonObject {
+                                put("name", spec.name)
+                                put("description", spec.description)
+                                put("input_schema", spec.parameters)
+                            },
+                        )
+                    }
+                },
+            )
+        }
     }
 
     /**

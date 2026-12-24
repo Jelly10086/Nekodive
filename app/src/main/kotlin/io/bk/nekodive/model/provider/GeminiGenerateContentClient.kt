@@ -67,6 +67,9 @@ internal class GeminiGenerateContentClient(
                     if (candidates + thoughts > 0) acc.outputTokens = candidates + thoughts
                 }
                 val candidate = (root["candidates"] as? JsonArray)?.firstOrNull().asObject() ?: return@readServerSentEvents
+                if (candidate.str("finishReason") == "MAX_TOKENS") {
+                    acc.truncated = true
+                }
                 val parts = candidate["content"].asObject()?.get("parts") as? JsonArray ?: return@readServerSentEvents
                 parts.forEach { element ->
                     val part = element.asObject() ?: return@forEach
@@ -91,10 +94,11 @@ internal class GeminiGenerateContentClient(
                 },
             )
         }
+        val normalized = request.normalizedMessages(strictAlternation = true)
         put(
             "contents",
             buildJsonArray {
-                request.history.forEach { message ->
+                normalized.history.forEach { message ->
                     add(
                         buildJsonObject {
                             put("role", if (message.role == "assistant" || message.role == "model") "model" else "user")
@@ -108,7 +112,7 @@ internal class GeminiGenerateContentClient(
                         put(
                             "parts",
                             buildJsonArray {
-                                val text = request.userText()
+                                val text = normalized.currentUserText
                                 if (text.isNotEmpty()) add(buildJsonObject { put("text", text) })
                                 request.screenshotBase64()?.let { image ->
                                     add(inlineData("image/jpeg", image))
@@ -125,29 +129,31 @@ internal class GeminiGenerateContentClient(
                 )
             },
         )
-        put(
-            "tools",
-            buildJsonArray {
-                add(
-                    buildJsonObject {
-                        put(
-                            "functionDeclarations",
-                            buildJsonArray {
-                                AgentToolCatalog.specs.forEach { spec ->
-                                    add(
-                                        buildJsonObject {
-                                            put("name", spec.name)
-                                            put("description", spec.description)
-                                            put("parameters", spec.parameters)
-                                        },
-                                    )
-                                }
-                            },
-                        )
-                    },
-                )
-            },
-        )
+        if (request.includeTools) {
+            put(
+                "tools",
+                buildJsonArray {
+                    add(
+                        buildJsonObject {
+                            put(
+                                "functionDeclarations",
+                                buildJsonArray {
+                                    AgentToolCatalog.specs.forEach { spec ->
+                                        add(
+                                            buildJsonObject {
+                                                put("name", spec.name)
+                                                put("description", spec.description)
+                                                put("parameters", spec.parameters)
+                                            },
+                                        )
+                                    }
+                                },
+                            )
+                        },
+                    )
+                },
+            )
+        }
         put(
             "generationConfig",
             buildJsonObject {

@@ -16,6 +16,7 @@ import io.bk.nekodive.data.HitokotoQuote
 import io.bk.nekodive.model.AttachedImage
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -180,6 +181,8 @@ fun WorkbenchScreen(
     onApproveAction: (Boolean) -> Unit,
     onResumeTakeover: () -> Unit,
     onClearContext: () -> Unit,
+    onCompactContext: () -> Unit,
+    onDismissCompactionNotice: () -> Unit = {},
     onToggleVoiceInput: () -> Unit,
     onCancelVoiceInput: () -> Unit = {},
     onOpenSettings: (SettingsSubRoute) -> Unit,
@@ -272,6 +275,8 @@ fun WorkbenchScreen(
 
     val activeSession = agentState.activeSession
     val isIdleView = activeSession == null &&
+        agentState.sessionHistory.isEmpty() &&
+        agentState.conversationMessages.isEmpty() &&
         !agentState.isRunning &&
         agentState.pendingConfirmation == null
 
@@ -339,6 +344,19 @@ fun WorkbenchScreen(
         }
     }
 
+    var lastCompactionNotice by remember { mutableStateOf("") }
+
+    LaunchedEffect(agentState.compactionNotice, agentState.isCompacting) {
+        val current = agentState.compactionNotice
+        if (!current.isNullOrBlank()) {
+            lastCompactionNotice = current
+        }
+        if (!agentState.isCompacting && !current.isNullOrBlank()) {
+            delay(6_000L)
+            onDismissCompactionNotice()
+        }
+    }
+
     val effectiveFieldValue = if (voiceState.isListening || voiceState.isTranscribing) {
         voiceState.partialText.ifBlank { draftText }
     } else {
@@ -354,6 +372,10 @@ fun WorkbenchScreen(
         attachScreenHint = false
         attachments = emptyList()
         activePopup = WorkbenchPopup.None
+        if (isCompactSlashCommand(trimmed)) {
+            onSubmitTask(trimmed, emptyList())
+            return
+        }
         if (currentAttachments.isEmpty()) {
             val finalPrompt = if (includeHint) {
                 "请先观察当前屏幕元素并执行：$trimmed"
@@ -398,6 +420,7 @@ fun WorkbenchScreen(
                 WorkbenchTopBar(
                     isCompactWidth = isCompactWidth,
                     isRunning = agentState.isRunning,
+                    isCompacting = agentState.isCompacting,
                     statusLabel = agentState.statusLabel,
                     hasSession = !isIdleView,
                     capsuleVisible = overlayState.capsuleVisible,
@@ -479,6 +502,21 @@ fun WorkbenchScreen(
                             ManualTakeoverCard(
                                 reason = agentState.streamingReply.ifBlank { "请手动完成当前步骤" },
                                 onResume = onResumeTakeover,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 10.dp),
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = agentState.isCompacting || !agentState.compactionNotice.isNullOrBlank(),
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut(),
+                        ) {
+                            CompactionStatusBanner(
+                                isCompacting = agentState.isCompacting,
+                                notice = agentState.compactionNotice ?: lastCompactionNotice,
+                                onDismiss = onDismissCompactionNotice,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 10.dp),
@@ -682,7 +720,7 @@ fun WorkbenchScreen(
                 onDismissRequest = { activePopup = WorkbenchPopup.None },
                 anchor = contextAnchor,
                 backdrop = layerBackdrop,
-                sizing = GlassPopupSizing(minWidth = 232.dp, maxWidth = minOf(310.dp, popupMaxWidth)),
+                sizing = GlassPopupSizing(minWidth = 248.dp, maxWidth = minOf(316.dp, popupMaxWidth)),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 anchorContent = { ContextRingContent(usage = agentState.contextUsage) },
@@ -690,6 +728,12 @@ fun WorkbenchScreen(
                 // Single Column wrapper prevents GlassPopupColumn's 8-child intrinsic cap from clipping actions.
                 ContextUsagePopoverBody(
                     usage = agentState.contextUsage,
+                    isRunning = agentState.isRunning,
+                    isCompacting = agentState.isCompacting,
+                    hasMessages = agentState.conversationMessages.isNotEmpty(),
+                    compactedCount = agentState.compactedCount,
+                    hasCompactedSummary = agentState.hasCompactedSummary,
+                    onCompactContext = onCompactContext,
                     onClearContext = {
                         activePopup = WorkbenchPopup.None
                         onClearContext()
@@ -872,6 +916,7 @@ fun WorkbenchScreen(
 private fun WorkbenchTopBar(
     isCompactWidth: Boolean,
     isRunning: Boolean,
+    isCompacting: Boolean,
     statusLabel: String,
     hasSession: Boolean,
     capsuleVisible: Boolean,
@@ -880,6 +925,7 @@ private fun WorkbenchTopBar(
     onToggleOverlayCapsule: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
+    val isBusy = isRunning || isCompacting
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -919,7 +965,7 @@ private fun WorkbenchTopBar(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            if (isRunning) {
+            if (isBusy) {
                 Text(
                     text = "/",
                     color = scheme.onSurfaceVariantActions,
@@ -935,7 +981,7 @@ private fun WorkbenchTopBar(
             }
         }
 
-        if (hasSession && !isRunning) {
+        if (hasSession && !isBusy) {
             NekoTopBarActionButton(
                 icon = NekoIcons.SquarePen,
                 contentDescription = "新建任务",
@@ -1335,6 +1381,68 @@ private fun ManualTakeoverCard(
             minHeight = 38.dp,
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+@Composable
+private fun CompactionStatusBanner(
+    isCompacting: Boolean,
+    notice: String?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MiuixTheme.colorScheme
+    Card(
+        modifier = modifier,
+        cornerRadius = 14.dp,
+        colors = CardDefaults.defaultColors(color = scheme.surfaceContainerHigh),
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = NekoIcons.Sparkles,
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(15.dp),
+            )
+            if (isCompacting) {
+                NekoShimmerText(
+                    text = "正在压缩上下文…",
+                    baseColor = scheme.onSurfaceSecondary,
+                    highlightColor = scheme.onSurface,
+                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Text(
+                    text = notice.orEmpty(),
+                    color = scheme.onSurfaceSecondary,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = NekoIcons.X,
+                        contentDescription = "关闭提示",
+                        tint = scheme.onSurfaceVariantActions,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1889,12 +1997,20 @@ private fun DisplayTargetChipContent(target: DisplayTarget) {
 @Composable
 private fun ContextUsagePopoverBody(
     usage: TokenUsage,
+    isRunning: Boolean,
+    isCompacting: Boolean,
+    hasMessages: Boolean,
+    compactedCount: Int,
+    hasCompactedSummary: Boolean,
+    onCompactContext: () -> Unit,
     onClearContext: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
     val used = usage.totalTokens > 0
     val remaining = 1f - usage.usageFraction
     val remainingTokens = (usage.contextLimit - usage.totalTokens).coerceAtLeast(0)
+    val canCompact = hasMessages && !isRunning && !isCompacting
+    val compactLabel = if (isCompacting) "压缩中…" else "压缩上下文"
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1942,25 +2058,59 @@ private fun ContextUsagePopoverBody(
             PopoverStatRow("输入", formatTokens(usage.inputTokens))
             PopoverStatRow("缓存命中", formatTokens(usage.cachedTokens))
             PopoverStatRow("输出", formatTokens(usage.outputTokens))
+            if (hasCompactedSummary || compactedCount > 0) {
+                PopoverStatRow(
+                    "上下文摘要",
+                    if (compactedCount > 0) "已压缩 $compactedCount 次" else "已生成",
+                )
+            }
         }
 
         Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = onClearContext,
-            minWidth = 0.dp,
-            minHeight = 36.dp,
-            cornerRadius = 12.dp,
-            colors = ButtonDefaults.buttonColors(color = ClearContextPink.copy(alpha = 0.14f)),
-            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "清空上下文",
-                color = ClearContextPink,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-            )
+            Button(
+                onClick = onCompactContext,
+                enabled = canCompact,
+                minWidth = 0.dp,
+                minHeight = 36.dp,
+                cornerRadius = 12.dp,
+                colors = ButtonDefaults.buttonColors(
+                    color = scheme.primary.copy(alpha = 0.14f),
+                    disabledColor = scheme.secondaryContainer.copy(alpha = 0.65f),
+                ),
+                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = compactLabel,
+                    color = if (canCompact) scheme.primary else scheme.onSurfaceVariantSummary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Button(
+                onClick = onClearContext,
+                minWidth = 0.dp,
+                minHeight = 36.dp,
+                cornerRadius = 12.dp,
+                colors = ButtonDefaults.buttonColors(color = ClearContextPink.copy(alpha = 0.14f)),
+                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = "清空上下文",
+                    color = ClearContextPink,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -2468,6 +2618,11 @@ private fun HitokotoBanner(
             Spacer(Modifier.height(36.dp))
         }
     }
+}
+
+private fun isCompactSlashCommand(text: String): Boolean {
+    if (!text.startsWith("/compact", ignoreCase = true)) return false
+    return text.length == "/compact".length || text["/compact".length].isWhitespace()
 }
 
 private fun confirmationModeLabel(mode: ConfirmationMode): String = when (mode) {

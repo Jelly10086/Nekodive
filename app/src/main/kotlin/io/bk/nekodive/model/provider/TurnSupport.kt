@@ -7,6 +7,7 @@ import android.util.Base64
 import io.bk.nekodive.data.provider.ProviderModelTarget
 import io.bk.nekodive.model.AgentAction
 import io.bk.nekodive.model.AgentActionParser
+import io.bk.nekodive.model.ConversationMessage
 import io.bk.nekodive.model.ModelTurnRequest
 import io.bk.nekodive.model.ModelTurnResult
 import io.bk.nekodive.model.TokenUsage
@@ -29,6 +30,7 @@ internal class TurnAccumulator(private val request: ModelTurnRequest) {
     var inputTokens = 0
     var cachedTokens = 0
     var outputTokens = 0
+    var truncated = false
 
     val screenshotId: String? get() = request.observation?.screenshotId
 
@@ -48,10 +50,10 @@ internal class TurnAccumulator(private val request: ModelTurnRequest) {
 
     fun result(): ModelTurnResult {
         val text = reply.toString().trim()
-        val finalActions = if (actions.isEmpty() && text.isNotEmpty()) {
-            AgentActionParser.parseActionsFromTextFallback(text, screenshotId)
-        } else {
-            actions.toList()
+        val finalActions = when {
+            !request.includeTools -> emptyList()
+            actions.isEmpty() && text.isNotEmpty() -> AgentActionParser.parseActionsFromTextFallback(text, screenshotId)
+            else -> actions.toList()
         }
         return ModelTurnResult(
             replyText = text,
@@ -62,6 +64,7 @@ internal class TurnAccumulator(private val request: ModelTurnRequest) {
                 outputTokens = outputTokens,
                 contextLimit = request.contextLimit,
             ),
+            truncated = truncated,
         )
     }
 }
@@ -70,6 +73,58 @@ internal val ModelTurnRequest.targetModelId: String get() = target.model.modelId
 
 internal val ModelTurnRequest.mergedCustomBody: JsonObject
     get() = CustomBody.merge(target.provider.customBody, target.model.customBody)
+
+internal data class NormalizedTurnMessages(
+    val history: List<ConversationMessage>,
+    val currentUserText: String,
+)
+
+/**
+ * 规范化发往模型的多轮历史消息：
+ * - 跳过空白消息；
+ * - 合并连续同角色消息；
+ * - 在严格交替协议下丢弃孤立的开头 assistant 消息；
+ * - 当历史末尾为 user 时将其正文折叠到当前 user 轮次之前，避免末尾连续两个 user 消息。
+ */
+internal fun ModelTurnRequest.normalizedMessages(strictAlternation: Boolean): NormalizedTurnMessages {
+    val merged = mutableListOf<ConversationMessage>()
+    for (raw in history) {
+        val text = raw.text.trim()
+        if (text.isEmpty()) continue
+        val role = if (raw.role.equals("assistant", ignoreCase = true) ||
+            raw.role.equals("model", ignoreCase = true)
+        ) {
+            "assistant"
+        } else {
+            "user"
+        }
+        val last = merged.lastOrNull()
+        if (last != null && last.role == role) {
+            merged[merged.lastIndex] = last.copy(text = "${last.text}\n\n$text")
+        } else {
+            merged += ConversationMessage(role = role, text = text)
+        }
+    }
+
+    if (strictAlternation) {
+        while (merged.isNotEmpty() && merged.first().role != "user") {
+            merged.removeAt(0)
+        }
+    }
+
+    val baseUserText = userText()
+    val foldedUserText = if (merged.lastOrNull()?.role == "user") {
+        val trailingUser = merged.removeAt(merged.lastIndex).text
+        if (baseUserText.isNotEmpty()) "$trailingUser\n\n$baseUserText" else trailingUser
+    } else {
+        baseUserText
+    }
+
+    return NormalizedTurnMessages(
+        history = merged,
+        currentUserText = foldedUserText,
+    )
+}
 
 /** 用户指令与屏幕观测文本合并后的用户消息正文。 */
 internal fun ModelTurnRequest.userText(): String = buildString {

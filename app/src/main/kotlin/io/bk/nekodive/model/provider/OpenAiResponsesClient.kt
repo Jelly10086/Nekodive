@@ -91,10 +91,17 @@ internal class OpenAiResponsesClient(
                             }
                         }
                         "response.completed", "response.incomplete" -> {
-                            val usage = root["response"].asObject()?.get("usage").asObject()
+                            val responseObj = root["response"].asObject()
+                            val usage = responseObj?.get("usage").asObject()
                             usage?.int("input_tokens")?.let { acc.inputTokens = it }
                             usage?.get("input_tokens_details").asObject()?.int("cached_tokens")?.let { acc.cachedTokens = it }
                             usage?.int("output_tokens")?.let { acc.outputTokens = it }
+                            if ((root.str("type") ?: eventType) == "response.incomplete") {
+                                val reason = responseObj?.get("incomplete_details").asObject()?.str("reason")
+                                if (reason == null || reason == "max_output_tokens") {
+                                    acc.truncated = true
+                                }
+                            }
                         }
                         "response.failed", "error" -> {
                             val error = root["response"].asObject()?.get("error").asObject() ?: root["error"].asObject() ?: root
@@ -138,7 +145,7 @@ internal class OpenAiResponsesClient(
             // 订阅连接不存储会话且不接受输出长度参数；本客户端不会回放推理项，省略 encrypted_content 以减小响应体。
             put("store", false)
         }
-        if (profile != null || official) {
+        if (request.includeTools && (profile != null || official)) {
             put("parallel_tool_calls", true)
         }
         if (official) {
@@ -146,10 +153,11 @@ internal class OpenAiResponsesClient(
         }
         reasoningObj?.let { put("reasoning", it) }
         tierWire?.let { put("service_tier", it) }
+        val normalized = request.normalizedMessages(strictAlternation = false)
         put(
             "input",
             buildJsonArray {
-                request.history.forEach { message ->
+                normalized.history.forEach { message ->
                     add(
                         buildJsonObject {
                             put("role", if (message.role == "assistant") "assistant" else "user")
@@ -163,7 +171,7 @@ internal class OpenAiResponsesClient(
                         put(
                             "content",
                             buildJsonArray {
-                                val text = request.userText()
+                                val text = normalized.currentUserText
                                 if (text.isNotEmpty()) {
                                     add(
                                         buildJsonObject {
@@ -196,8 +204,10 @@ internal class OpenAiResponsesClient(
                 )
             },
         )
-        put("tools", toolSpecsJson)
-        put("tool_choice", "auto")
+        if (request.includeTools) {
+            put("tools", toolSpecsJson)
+            put("tool_choice", "auto")
+        }
     }
 
     private fun isOfficialOpenAi(request: ModelTurnRequest): Boolean {

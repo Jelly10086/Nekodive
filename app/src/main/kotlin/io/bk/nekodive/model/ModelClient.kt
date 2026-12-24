@@ -40,9 +40,10 @@ class ModelClient(
                 if (provider.authMode.isAccount) "请先登录 ${provider.name} 账号" else "请先为 ${provider.name} 填写 API Key",
             )
         }
-        val systemPrompt = listOf(request.systemPrompt, provider.systemPrompt)
-            .filter(String::isNotBlank)
-            .joinToString("\n\n")
+        val systemPrompt = listOfNotNull(
+            request.systemPrompt.takeIf(String::isNotBlank),
+            provider.systemPrompt.takeIf { request.includeProviderSystemPrompt && it.isNotBlank() },
+        ).joinToString("\n\n")
         return clientFor(request.target.protocol).runTurn(request, systemPrompt, onTextDelta)
     }
 

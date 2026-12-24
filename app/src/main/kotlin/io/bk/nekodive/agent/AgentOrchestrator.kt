@@ -19,7 +19,11 @@ import io.bk.nekodive.model.AttachedImage
 import io.bk.nekodive.model.ConversationMessage
 import io.bk.nekodive.model.ModelClient
 import io.bk.nekodive.model.ModelTurnRequest
+import io.bk.nekodive.model.ModelTurnResult
 import io.bk.nekodive.model.TokenUsage
+import io.bk.nekodive.model.estimateContextLimit
+import io.bk.nekodive.data.provider.ProviderModelTarget
+import io.bk.nekodive.data.provider.SpeedTier
 import io.bk.nekodive.model.skydive.SkydiveEvent
 import io.bk.nekodive.model.skydive.SkydiveModels
 import io.bk.nekodive.model.skydive.SkydiveSessionBus
@@ -59,6 +63,10 @@ data class AgentRuntimeState(
     val streamingReply: String = "",
     val errorMessage: String? = null,
     val isRunning: Boolean = false,
+    val isCompacting: Boolean = false,
+    val compactedCount: Int = 0,
+    val hasCompactedSummary: Boolean = false,
+    val compactionNotice: String? = null,
 )
 
 class AgentOrchestrator(
@@ -72,9 +80,14 @@ class AgentOrchestrator(
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val contextCompactor = ContextCompactor(modelClient)
     private val activeTurnId = AtomicLong(0L)
+    private val compactionGeneration = AtomicLong(0L)
     private val historyLock = Any()
     private val conversationHistory = mutableListOf<ConversationMessage>()
+    private var compactionState = CompactionState()
+    private var lastUsageAnchorMessageIndex = 0
+    private var historyEpoch = 0L
     private var skydiveStepIndex = 0
     private var skydiveSessionId: String? = null
     private var skydiveGoal: String? = null
@@ -85,11 +98,17 @@ class AgentOrchestrator(
     @Volatile
     private var skydiveLimitReachedNotice: String? = null
 
+    @Volatile
+    private var contextExplicitlyCleared = false
+
     private val _state = MutableStateFlow(AgentRuntimeState())
     val state: StateFlow<AgentRuntimeState> = _state.asStateFlow()
 
     @Volatile
     private var activeJob: Job? = null
+
+    @Volatile
+    private var compactionJob: Job? = null
 
     @Volatile
     private var takeoverGate: CompletableDeferred<Unit>? = null
@@ -112,6 +131,18 @@ class AgentOrchestrator(
     ) {
         val trimmedPrompt = prompt.trim()
         if (trimmedPrompt.isEmpty() && attachedImages.isEmpty() && attachedAudioWav == null) return
+
+        // When continuing from the floating capsule after a restart or idle reset,
+        // automatically attach to the most recent active conversation unless explicitly cleared.
+        attachLatestConversationIfNeeded(fromOverlay)
+
+        if (attachedImages.isEmpty() && attachedAudioWav == null) {
+            val (isCompactCommand, customFocus) = parseCompactCommand(trimmedPrompt)
+            if (isCompactCommand) {
+                compactContext(customInstructions = customFocus)
+                return
+            }
+        }
 
         val settings = settingsRepository.settings.value
         val target = settings.selectedTarget()
@@ -140,15 +171,7 @@ class AgentOrchestrator(
         }
 
         stopCurrentTurn()
-
-        // When continuing from the floating capsule after a restart or idle reset,
-        // automatically attach to the most recent active conversation instead of starting blank.
-        if (_state.value.activeConversationId == null && fromOverlay && isContinuationPrompt(trimmedPrompt)) {
-            val latest = conversationRepository.conversations.value.firstOrNull { !it.isArchived }
-            if (latest != null) {
-                openConversation(latest.id)
-            }
-        }
+        contextExplicitlyCleared = false
 
         val turnId = activeTurnId.incrementAndGet()
 
@@ -192,22 +215,27 @@ class AgentOrchestrator(
             modelLabel = modelLabel,
         )
         val allSessions = (nextSessionHistory + session).takeLast(MAX_SESSION_HISTORY)
+        val (initialMessagesSnapshot, initialCompactionSnapshot) = synchronized(historyLock) {
+            conversationHistory.toList() to compactionState
+        }
         val conversationId = _state.value.activeConversationId
             ?.takeIf { conversationRepository.get(it) != null }
             ?: conversationRepository.create(
                 title = session.prompt,
-                messages = synchronized(historyLock) { conversationHistory.toList() },
+                messages = initialMessagesSnapshot,
                 lastSession = session,
                 sessions = allSessions,
+                contextSummary = initialCompactionSnapshot.summary,
+                compactedUpToIndex = initialCompactionSnapshot.compactedUpToIndex,
+                compactedCount = initialCompactionSnapshot.compactedCount,
             ).id
-        val preservedMessages = synchronized(historyLock) {
+        val (preservedMessages, priorHistoryEndIndex, currentCompaction) = synchronized(historyLock) {
             if (conversationHistory.lastOrNull()?.let { it.role == "user" && it.text == displayPrompt } != true) {
                 conversationHistory += ConversationMessage(role = "user", text = displayPrompt)
-                if (conversationHistory.size > MAX_HISTORY_MESSAGES) {
-                    conversationHistory.removeAt(0)
-                }
+                trimUiHistoryIfNeededLocked()
             }
-            conversationHistory.toList()
+            val endIdx = (conversationHistory.size - 1).coerceAtLeast(0)
+            Triple(conversationHistory.toList(), endIdx, compactionState)
         }
         conversationRepository.updateSnapshot(
             id = conversationId,
@@ -215,6 +243,10 @@ class AgentOrchestrator(
             lastSession = session,
             lastUsage = _state.value.contextUsage,
             sessions = allSessions,
+            contextSummary = currentCompaction.summary,
+            compactedUpToIndex = currentCompaction.compactedUpToIndex,
+            compactedCount = currentCompaction.compactedCount,
+            updateCompaction = true,
         )
         taskLogRepository.log(LogLevel.Info, TAG, "Task started (turn=$turnId, model=$modelLabel)")
 
@@ -230,6 +262,10 @@ class AgentOrchestrator(
                 streamingReply = "",
                 errorMessage = null,
                 isRunning = true,
+                isCompacting = false,
+                compactedCount = currentCompaction.compactedCount,
+                hasCompactedSummary = currentCompaction.hasSummary,
+                compactionNotice = null,
             )
         }
         OverlayStateBus.updateCapsule(AgentCapsuleState.Working, "分析屏幕中", visible = true)
@@ -246,8 +282,77 @@ class AgentOrchestrator(
                 initialImages = attachedImages,
                 initialAudioWav = if (target.protocol.isGemini) attachedAudioWav else null,
                 promptAlreadyPersisted = true,
+                priorHistoryEndIndex = priorHistoryEndIndex,
             )
         }
+    }
+
+    fun compactContext(customInstructions: String? = null) {
+        if (_state.value.isCompacting) {
+            _state.update { it.copy(compactionNotice = "正在压缩上下文…") }
+            return
+        }
+        if (_state.value.isRunning) {
+            _state.update { it.copy(compactionNotice = "任务执行中，请等待完成后再手动压缩") }
+            return
+        }
+        val snapshotMessages = synchronized(historyLock) { conversationHistory.toList() }
+        if (snapshotMessages.isEmpty()) {
+            _state.update { it.copy(compactionNotice = "当前没有可压缩的对话上下文") }
+            return
+        }
+
+        val settings = settingsRepository.settings.value
+        val target = resolveCompactionTarget(settings)
+        if (target == null) {
+            _state.update { it.copy(compactionNotice = "请先配置可用的文本模型与凭据") }
+            return
+        }
+
+        val expectedConversationId = _state.value.activeConversationId
+        val generation = compactionGeneration.incrementAndGet()
+        compactionJob?.cancel()
+        _state.update {
+            it.copy(
+                isCompacting = true,
+                statusLabel = "压缩上下文中…",
+                compactionNotice = null,
+                errorMessage = null,
+            )
+        }
+        if (OverlayStateBus.state.value.capsuleVisible) {
+            OverlayStateBus.updateCapsule(AgentCapsuleState.Working, "压缩上下文中…", visible = true)
+        }
+
+        compactionJob = scope.launch {
+            try {
+                runConversationCompaction(
+                    expectedConversationId = expectedConversationId,
+                    target = target,
+                    speedTier = settings.effectiveSpeedTier(),
+                    endIndexOverride = null,
+                    isManual = true,
+                    isOverflowRecovery = false,
+                    customInstructions = customInstructions?.trim()?.ifBlank { null },
+                    updateStatusWhenDone = true,
+                    generation = generation,
+                )
+            } catch (_: CancellationException) {
+                if (compactionGeneration.get() == generation) {
+                    _state.update {
+                        if (it.isCompacting && !it.isRunning) {
+                            it.copy(isCompacting = false, statusLabel = "等待中")
+                        } else {
+                            it.copy(isCompacting = false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissCompactionNotice() {
+        _state.update { it.copy(compactionNotice = null) }
     }
 
     fun resumeAfterTakeover() {
@@ -295,6 +400,7 @@ class AgentOrchestrator(
         val prevTurn = activeTurnId.getAndIncrement()
         activeJob?.cancel()
         activeJob = null
+        cancelBackgroundCompaction()
         takeoverGate?.cancel()
         takeoverGate = null
         confirmationGate?.cancel()
@@ -328,6 +434,7 @@ class AgentOrchestrator(
                 statusLabel = "等待中",
                 pendingConfirmation = null,
                 isRunning = false,
+                isCompacting = false,
                 activeSession = updatedSession,
             )
         }
@@ -375,14 +482,21 @@ class AgentOrchestrator(
         }
 
         val priorSession = _state.value.activeSession
-        val priorHistory = synchronized(historyLock) { conversationHistory.toList() }
+        val (priorHistory, priorCompaction, uncompactedHistory) = synchronized(historyLock) {
+            val all = conversationHistory.toList()
+            val comp = compactionState
+            val safeStart = comp.compactedUpToIndex.coerceIn(0, all.size)
+            Triple(all, comp, all.subList(safeStart, all.size))
+        }
         val sessionContext = buildSkydiveSessionContext(
             goal = prompt,
-            history = priorHistory,
+            contextSummary = priorCompaction.summary,
+            history = uncompactedHistory,
             previousSteps = priorSession?.steps.orEmpty(),
         )
 
         stopCurrentTurn()
+        contextExplicitlyCleared = false
         val modelLabel = "${provider.name} / ${target.model.displayName}"
         val archivedPriorSession = priorSession?.let { prior ->
             taskLogRepository.getSession(prior.id) ?: prior
@@ -402,6 +516,9 @@ class AgentOrchestrator(
                 messages = priorHistory,
                 lastSession = session,
                 sessions = allSessions,
+                contextSummary = priorCompaction.summary,
+                compactedUpToIndex = priorCompaction.compactedUpToIndex,
+                compactedCount = priorCompaction.compactedCount,
             ).id
         skydiveSessionId = session.id
         skydiveStepIndex = 0
@@ -610,12 +727,16 @@ class AgentOrchestrator(
 
     fun clearContext() {
         stopCurrentTurn()
+        contextExplicitlyCleared = true
         skydiveGoal = null
         skydiveLastAnchorStep = 0
         skydiveLimitReachedNotice = null
         synchronized(skydiveRecentActions) { skydiveRecentActions.clear() }
         synchronized(historyLock) {
             conversationHistory.clear()
+            compactionState = CompactionState()
+            lastUsageAnchorMessageIndex = 0
+            historyEpoch++
         }
         executionRouter.resetUiTreeDiff()
         OverlayStateBus.updateReply("", visible = false, streaming = false)
@@ -628,6 +749,10 @@ class AgentOrchestrator(
                 conversationMessages = emptyList(),
                 streamingReply = "",
                 errorMessage = null,
+                isCompacting = false,
+                compactedCount = 0,
+                hasCompactedSummary = false,
+                compactionNotice = null,
             )
         }
     }
@@ -635,10 +760,22 @@ class AgentOrchestrator(
     fun openConversation(conversationId: String) {
         val record = conversationRepository.get(conversationId) ?: return
         stopCurrentTurn()
-        val restoredMessages = synchronized(historyLock) {
+        contextExplicitlyCleared = false
+        val (restoredMessages, restoredCompaction) = synchronized(historyLock) {
             conversationHistory.clear()
-            conversationHistory.addAll(record.messages.takeLast(MAX_HISTORY_MESSAGES))
-            conversationHistory.toList()
+            val loaded = record.messages.takeLast(MAX_UI_HISTORY_MESSAGES)
+            val trimmedPrefix = (record.messages.size - loaded.size).coerceAtLeast(0)
+            conversationHistory.addAll(loaded)
+            val restoredIndex = (record.compactedUpToIndex - trimmedPrefix).coerceIn(0, conversationHistory.size)
+            val comp = CompactionState(
+                summary = record.contextSummary?.takeIf(String::isNotBlank),
+                compactedUpToIndex = restoredIndex,
+                compactedCount = record.compactedCount.coerceAtLeast(0),
+            )
+            compactionState = comp
+            lastUsageAnchorMessageIndex = conversationHistory.size
+            historyEpoch++
+            conversationHistory.toList() to comp
         }
         executionRouter.resetUiTreeDiff()
         OverlayStateBus.updateReply("", visible = false, streaming = false)
@@ -673,6 +810,10 @@ class AgentOrchestrator(
                 streamingReply = restoredSession?.finalReply.orEmpty(),
                 errorMessage = null,
                 isRunning = false,
+                isCompacting = false,
+                compactedCount = restoredCompaction.compactedCount,
+                hasCompactedSummary = restoredCompaction.hasSummary,
+                compactionNotice = null,
             )
         }
     }
@@ -690,10 +831,10 @@ class AgentOrchestrator(
         initialImages: List<AttachedImage>,
         initialAudioWav: ByteArray?,
         promptAlreadyPersisted: Boolean = false,
+        priorHistoryEndIndex: Int = synchronized(historyLock) { conversationHistory.size },
     ) {
-        val priorHistory = synchronized(historyLock) { conversationHistory.toList() }
         val stepHistory = mutableListOf<ConversationMessage>()
-        val compactedStepNotes = mutableListOf<String>()
+        var stepCompactedSummary: String? = null
         var stepIndex = 0
         var nextPrompt = initialPrompt
         var pendingStepUserFeedback: String? = null
@@ -710,13 +851,54 @@ class AgentOrchestrator(
         var emptyUiTreeStreak = 0
         var a11ySkipRemaining = 0
         var backoffPackage: String? = null
+        var lastStepUsage: TokenUsage? = null
 
         try {
+            // Checkpoint 1 (pre-turn): auto-compact prior cross-turn history before step 1 if over threshold.
+            val preTurnSettings = settingsRepository.settings.value
+            val preTurnTarget = preTurnSettings.selectedTarget()
+            if (preTurnTarget != null && !preTurnTarget.isSkydiveModel && priorHistoryEndIndex > 0) {
+                val preTurnWindow = resolveContextWindow(preTurnTarget)
+                val pendingImageTokens = initialImages.size * ContextCompactor.DEFAULT_SCREENSHOT_TOKENS
+                val preTurnTokens = synchronized(historyLock) {
+                    val priorSlice = conversationHistory.subList(
+                        0,
+                        priorHistoryEndIndex.coerceIn(0, conversationHistory.size),
+                    )
+                    contextCompactor.estimateActiveContextTokens(
+                        lastUsage = _state.value.contextUsage,
+                        allMessages = priorSlice,
+                        compactionState = compactionState,
+                        usageAnchorIndex = lastUsageAnchorMessageIndex,
+                        pendingPrompt = initialPrompt,
+                        pendingImageTokens = pendingImageTokens,
+                    )
+                }
+                if (contextCompactor.shouldAutoCompact(preTurnTokens, preTurnWindow)) {
+                    updateWorkingStatus(turnId, "自动压缩上下文…")
+                    _state.update { it.copy(isCompacting = true) }
+                    runConversationCompaction(
+                        expectedConversationId = _state.value.activeConversationId,
+                        target = preTurnTarget,
+                        speedTier = preTurnSettings.effectiveSpeedTier(),
+                        endIndexOverride = priorHistoryEndIndex,
+                        isManual = false,
+                        isOverflowRecovery = false,
+                        customInstructions = null,
+                        updateStatusWhenDone = false,
+                    )
+                    if (!isTurnActive(turnId)) return
+                }
+            }
+
+            var priorHistory = buildModelPriorHistory(priorHistoryEndIndex)
+
             while (stepIndex < MAX_STEPS && isTurnActive(turnId)) {
                 stepIndex++
                 val stepStart = System.currentTimeMillis()
                 val settings = settingsRepository.settings.value
                 val target = settings.selectedTarget() ?: error("未选择可用的模型")
+                val contextWindow = resolveContextWindow(target)
 
                 val skipInitialObserve = stepIndex == 1 &&
                     imagesForStep.isEmpty() &&
@@ -786,50 +968,202 @@ class AgentOrchestrator(
                     )
                 }
 
+                // Checkpoint 2 (mid-turn): compact long loop or cross-turn history before next LLM call if over threshold.
+                if (stepIndex > 1) {
+                    val obsImageTokens = if (observation?.jpegBytes != null && target.model.supportsVision) {
+                        ContextCompactor.estimateImageTokens(
+                            width = observation.imageWidth,
+                            height = observation.imageHeight,
+                            protocol = target.protocol,
+                        )
+                    } else {
+                        0
+                    }
+                    val obsTextTokens = observation?.uiTreeText?.let(ContextCompactor::estimateTextTokens) ?: 0
+                    val stepExtra = buildList {
+                        stepCompactedSummary?.takeIf(String::isNotBlank)?.let {
+                            add(ConversationMessage(role = "user", text = ContextCompactor.formatInjectedSummary(it)))
+                        }
+                        addAll(stepHistory)
+                    }
+                    val midTurnTokens = synchronized(historyLock) {
+                        val priorSlice = conversationHistory.subList(
+                            0,
+                            priorHistoryEndIndex.coerceIn(0, conversationHistory.size),
+                        )
+                        contextCompactor.estimateActiveContextTokens(
+                            lastUsage = lastStepUsage ?: _state.value.contextUsage,
+                            allMessages = priorSlice,
+                            compactionState = compactionState,
+                            usageAnchorIndex = lastUsageAnchorMessageIndex,
+                            extraMessages = stepExtra,
+                            pendingPrompt = nextPrompt,
+                            pendingImageTokens = obsImageTokens,
+                        ) + obsTextTokens
+                    }
+                    if (contextCompactor.shouldAutoCompact(midTurnTokens, contextWindow)) {
+                        if (stepHistory.size > KEEP_RECENT_STEP_MESSAGES) {
+                            stepCompactedSummary = compactStepHistorySlice(
+                                turnId = turnId,
+                                target = target,
+                                speedTier = settings.effectiveSpeedTier(),
+                                taskGoal = initialPrompt,
+                                previousSummary = stepCompactedSummary,
+                                stepHistory = stepHistory,
+                                keepRecent = KEEP_RECENT_STEP_MESSAGES,
+                                lastTopPackage = lastTopPackage,
+                            )
+                            if (!isTurnActive(turnId)) return
+                        }
+                        val hasUncompactedPrior = synchronized(historyLock) {
+                            compactionState.compactedUpToIndex < priorHistoryEndIndex
+                        }
+                        if (hasUncompactedPrior) {
+                            updateWorkingStatus(turnId, "自动压缩上下文…")
+                            _state.update { it.copy(isCompacting = true) }
+                            val midResult = runConversationCompaction(
+                                expectedConversationId = _state.value.activeConversationId,
+                                target = target,
+                                speedTier = settings.effectiveSpeedTier(),
+                                endIndexOverride = priorHistoryEndIndex,
+                                isManual = false,
+                                isOverflowRecovery = false,
+                                customInstructions = null,
+                                updateStatusWhenDone = false,
+                            )
+                            if (!isTurnActive(turnId)) return
+                            if (midResult is CompactionResult.Compacted) {
+                                priorHistory = buildModelPriorHistory(priorHistoryEndIndex)
+                            }
+                        }
+                    }
+                }
+
                 updateWorkingStatus(turnId, "思考中 ($stepIndex)")
                 val streamBuffer = StringBuilder()
-                val requestHistory = buildLoopHistory(
-                    priorHistory = priorHistory,
-                    initialPrompt = initialPrompt,
-                    compactedNotes = compactedStepNotes,
-                    stepHistory = stepHistory,
-                    stepIndex = stepIndex,
-                )
                 val friction = (failureStreak + emptyActionStreak + repeatedActionStreak).coerceAtLeast(0)
                 val stepEffort = resolveStepReasoningEffort(
                     settings = settings,
                     target = target,
                     friction = friction,
                 )
-                val request = ModelTurnRequest(
-                    target = target,
-                    reasoningEffort = stepEffort,
-                    speedTier = settings.effectiveSpeedTier(),
-                    systemPrompt = safetyPolicyEngine.buildSystemPrompt(settings.engine.confirmationMode),
-                    userPrompt = nextPrompt,
-                    history = requestHistory,
-                    observation = observation,
-                    attachedImages = imagesForStep,
-                    audioWavBytes = audioForStep,
-                )
+                val stepImages = imagesForStep
+                val stepAudio = audioForStep
                 imagesForStep = emptyList()
                 audioForStep = null
 
                 val requestStart = System.currentTimeMillis()
-                taskLogRepository.log(
-                    LogLevel.Info,
-                    TAG,
-                    "Model request step=$stepIndex model=${target.model.modelId} speed=${request.speedTier.wireValue ?: "standard"} effort=${request.reasoningEffort.wireValue} adaptive=${settings.adaptiveThinking} friction=$friction",
-                )
-                val result = modelClient.runTurn(request) { delta ->
-                    if (!isTurnActive(turnId)) return@runTurn
-                    streamBuffer.append(delta)
-                    val text = streamBuffer.toString()
-                    _state.update { it.copy(streamingReply = text) }
-                    if (settings.overlayVoice.replyWindowEnabled) {
-                        OverlayStateBus.updateReply(text, visible = true, streaming = true)
+                var turnResult: ModelTurnResult? = null
+                var overflowRecoveredThisStep = false
+                while (turnResult == null) {
+                    val requestHistory = buildLoopHistory(
+                        priorHistory = priorHistory,
+                        initialPrompt = initialPrompt,
+                        stepSummary = stepCompactedSummary,
+                        stepHistory = stepHistory,
+                        stepIndex = stepIndex,
+                    )
+                    val request = ModelTurnRequest(
+                        target = target,
+                        reasoningEffort = stepEffort,
+                        speedTier = settings.effectiveSpeedTier(),
+                        systemPrompt = safetyPolicyEngine.buildSystemPrompt(settings.engine.confirmationMode),
+                        userPrompt = nextPrompt,
+                        history = requestHistory,
+                        observation = observation,
+                        attachedImages = stepImages,
+                        audioWavBytes = stepAudio,
+                    )
+                    taskLogRepository.log(
+                        LogLevel.Info,
+                        TAG,
+                        "Model request step=$stepIndex model=${target.model.modelId} speed=${request.speedTier.wireValue ?: "standard"} effort=${request.reasoningEffort.wireValue} adaptive=${settings.adaptiveThinking} friction=$friction",
+                    )
+                    streamBuffer.setLength(0)
+                    try {
+                        turnResult = modelClient.runTurn(request) { delta ->
+                            if (!isTurnActive(turnId)) return@runTurn
+                            streamBuffer.append(delta)
+                            val text = streamBuffer.toString()
+                            _state.update { it.copy(streamingReply = text) }
+                            if (settings.overlayVoice.replyWindowEnabled) {
+                                OverlayStateBus.updateReply(text, visible = true, streaming = true)
+                            }
+                        }
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (t: Throwable) {
+                        val knownTokens = maxOf(
+                            lastStepUsage?.totalTokens ?: 0,
+                            _state.value.contextUsage.totalTokens,
+                            ContextCompactor.estimateHistoryTokens(requestHistory) +
+                                ContextCompactor.estimateTextTokens(nextPrompt),
+                        )
+                        if (overflowRecoveredThisStep ||
+                            !contextCompactor.isContextOverflowError(t, knownTokens, contextWindow)
+                        ) {
+                            throw t
+                        }
+                        overflowRecoveredThisStep = true
+                        taskLogRepository.log(
+                            LogLevel.Warn,
+                            TAG,
+                            "Context overflow detected on step=$stepIndex; running emergency compaction and retrying once",
+                        )
+                        updateWorkingStatus(turnId, "上下文超限，压缩重试…")
+                        _state.update { it.copy(isCompacting = true) }
+                        var shrunk = false
+                        if (stepHistory.size > OVERFLOW_KEEP_RECENT_STEP_MESSAGES) {
+                            val beforeStepTokens = ContextCompactor.estimateHistoryTokens(
+                                stepHistory,
+                                stepCompactedSummary,
+                            )
+                            stepCompactedSummary = compactStepHistorySlice(
+                                turnId = turnId,
+                                target = target,
+                                speedTier = settings.effectiveSpeedTier(),
+                                taskGoal = initialPrompt,
+                                previousSummary = stepCompactedSummary,
+                                stepHistory = stepHistory,
+                                keepRecent = OVERFLOW_KEEP_RECENT_STEP_MESSAGES,
+                                lastTopPackage = lastTopPackage,
+                            )
+                            if (!isTurnActive(turnId)) return
+                            val afterStepTokens = ContextCompactor.estimateHistoryTokens(
+                                stepHistory,
+                                stepCompactedSummary,
+                            )
+                            if (afterStepTokens < beforeStepTokens) shrunk = true
+                        }
+                        val hasPriorToCompact = synchronized(historyLock) {
+                            compactionState.compactedUpToIndex < priorHistoryEndIndex
+                        }
+                        if (hasPriorToCompact) {
+                            val recovery = runConversationCompaction(
+                                expectedConversationId = _state.value.activeConversationId,
+                                target = target,
+                                speedTier = settings.effectiveSpeedTier(),
+                                endIndexOverride = priorHistoryEndIndex,
+                                isManual = false,
+                                isOverflowRecovery = true,
+                                customInstructions = null,
+                                updateStatusWhenDone = false,
+                            )
+                            if (!isTurnActive(turnId)) return
+                            if (recovery is CompactionResult.Compacted) {
+                                priorHistory = buildModelPriorHistory(priorHistoryEndIndex)
+                                shrunk = true
+                            }
+                        } else {
+                            _state.update { it.copy(isCompacting = false) }
+                        }
+                        if (!shrunk) {
+                            throw t
+                        }
+                        updateWorkingStatus(turnId, "思考中 ($stepIndex)")
                     }
                 }
+                val result = turnResult
                 if (!isTurnActive(turnId)) return
                 val modelMs = System.currentTimeMillis() - requestStart
                 taskLogRepository.log(
@@ -838,6 +1172,12 @@ class AgentOrchestrator(
                     "Model reply step=$stepIndex in ${modelMs}ms (chars=${result.replyText.length}, actions=${result.actions.size})",
                 )
 
+                lastStepUsage = result.usage
+                if (result.usage.totalTokens > 0) {
+                    synchronized(historyLock) {
+                        lastUsageAnchorMessageIndex = conversationHistory.size
+                    }
+                }
                 _state.update { it.copy(contextUsage = result.usage) }
                 if (result.replyText.isNotBlank()) {
                     _state.update { it.copy(streamingReply = result.replyText) }
@@ -876,7 +1216,15 @@ class AgentOrchestrator(
                     stepHistory += ConversationMessage(role = "assistant", text = nudgeAssistant)
                     val nudgeText = "Task is still in progress. Re-observe the current screen and immediately call the next tool action toward the goal: \"$initialPrompt\". Do not reply with plain text only; call finish only when the goal is genuinely achieved or blocked."
                     pendingStepUserFeedback = nudgeText
-                    compactStepHistoryIfNeeded(stepHistory, compactedStepNotes)
+                    stepCompactedSummary = compactStepHistoryIfNeeded(
+                        turnId = turnId,
+                        target = target,
+                        speedTier = settings.effectiveSpeedTier(),
+                        taskGoal = initialPrompt,
+                        stepHistory = stepHistory,
+                        previousSummary = stepCompactedSummary,
+                        lastTopPackage = lastTopPackage,
+                    )
                     logStepBreakdown(
                         stepIndex = stepIndex,
                         observeMs = observeMs,
@@ -1035,7 +1383,15 @@ class AgentOrchestrator(
                 stepHistory += ConversationMessage(role = "assistant", text = compactAssistantTurn)
                 nextPrompt = feedbackLines.joinToString("; ").ifBlank { "Continue toward goal." }
                 pendingStepUserFeedback = "s$stepIndex: $nextPrompt"
-                compactStepHistoryIfNeeded(stepHistory, compactedStepNotes)
+                stepCompactedSummary = compactStepHistoryIfNeeded(
+                    turnId = turnId,
+                    target = target,
+                    speedTier = settings.effectiveSpeedTier(),
+                    taskGoal = initialPrompt,
+                    stepHistory = stepHistory,
+                    previousSummary = stepCompactedSummary,
+                    lastTopPackage = lastTopPackage,
+                )
             }
 
             if (isTurnActive(turnId)) {
@@ -1046,6 +1402,7 @@ class AgentOrchestrator(
                 finishSession(turnId, sessionId, limitReply)
             }
         } catch (_: CancellationException) {
+            _state.update { it.copy(isCompacting = false) }
             return
         } catch (t: Throwable) {
             if (!isTurnActive(turnId)) return
@@ -1068,6 +1425,7 @@ class AgentOrchestrator(
                     statusLabel = "失败",
                     errorMessage = message,
                     isRunning = false,
+                    isCompacting = false,
                     pendingConfirmation = null,
                     activeSession = failedSession,
                 )
@@ -1217,6 +1575,8 @@ class AgentOrchestrator(
         }
         val finishedSession = taskLogRepository.getSession(sessionId)
         persistActiveConversationSnapshot(finishedSession)
+        val finishedConversationId = _state.value.activeConversationId
+        val finishedUsage = _state.value.contextUsage
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Idle,
@@ -1224,9 +1584,11 @@ class AgentOrchestrator(
                 streamingReply = finalReply,
                 pendingConfirmation = null,
                 isRunning = false,
+                isCompacting = false,
                 activeSession = finishedSession,
             )
         }
+        maybeSchedulePostTurnAutoCompaction(finishedConversationId, finishedUsage)
     }
 
     private fun updateWorkingStatus(turnId: Long, label: String) {
@@ -1280,25 +1642,315 @@ class AgentOrchestrator(
             addAll(stateSnapshot.sessionHistory.filterNot { currentSession != null && it.id == currentSession.id })
             if (currentSession != null) add(currentSession)
         }.takeLast(MAX_SESSION_HISTORY)
+        val (messagesSnapshot, compactionSnapshot) = synchronized(historyLock) {
+            conversationHistory.toList() to compactionState
+        }
         conversationRepository.updateSnapshot(
             id = conversationId,
-            messages = synchronized(historyLock) { conversationHistory.toList() },
+            messages = messagesSnapshot,
             lastSession = currentSession,
             lastUsage = stateSnapshot.contextUsage,
             sessions = allSessions,
+            contextSummary = compactionSnapshot.summary,
+            compactedUpToIndex = compactionSnapshot.compactedUpToIndex,
+            compactedCount = compactionSnapshot.compactedCount,
+            updateCompaction = true,
         )
     }
 
     private fun appendHistory(role: String, text: String) {
         val snapshot = synchronized(historyLock) {
             conversationHistory += ConversationMessage(role = role, text = text)
-            if (conversationHistory.size > MAX_HISTORY_MESSAGES) {
-                conversationHistory.removeAt(0)
-            }
+            trimUiHistoryIfNeededLocked()
             conversationHistory.toList()
         }
         _state.update { it.copy(conversationMessages = snapshot) }
         persistActiveConversationSnapshot()
+    }
+
+    private fun cancelBackgroundCompaction() {
+        compactionGeneration.incrementAndGet()
+        compactionJob?.cancel()
+        compactionJob = null
+    }
+
+    private fun trimUiHistoryIfNeededLocked() {
+        val excess = conversationHistory.size - MAX_UI_HISTORY_MESSAGES
+        if (excess <= 0) return
+        conversationHistory.subList(0, excess).clear()
+        compactionState = compactionState.copy(
+            compactedUpToIndex = (compactionState.compactedUpToIndex - excess).coerceAtLeast(0),
+        )
+        lastUsageAnchorMessageIndex = (lastUsageAnchorMessageIndex - excess).coerceAtLeast(0)
+        historyEpoch++
+    }
+
+    private fun buildModelPriorHistory(endIndexExclusive: Int): List<ConversationMessage> =
+        synchronized(historyLock) {
+            val safeEnd = endIndexExclusive.coerceIn(0, conversationHistory.size)
+            val safeStart = compactionState.compactedUpToIndex.coerceIn(0, safeEnd)
+            val summary = compactionState.summary
+            buildList {
+                if (!summary.isNullOrBlank()) {
+                    add(
+                        ConversationMessage(
+                            role = "user",
+                            text = ContextCompactor.formatInjectedSummary(summary),
+                        ),
+                    )
+                }
+                if (safeStart < safeEnd) {
+                    addAll(conversationHistory.subList(safeStart, safeEnd))
+                }
+            }
+        }
+
+    private fun attachLatestConversationIfNeeded(fromOverlay: Boolean) {
+        if (_state.value.activeConversationId != null || !fromOverlay || contextExplicitlyCleared) return
+        val latest = conversationRepository.conversations.value.firstOrNull { !it.isArchived }
+        if (latest != null) {
+            openConversation(latest.id)
+        }
+    }
+
+    private fun parseCompactCommand(prompt: String): Pair<Boolean, String?> {
+        val trimmed = prompt.trim()
+        if (trimmed.equals("/compact", ignoreCase = true)) {
+            return true to null
+        }
+        if (trimmed.length > 8 &&
+            trimmed.startsWith("/compact", ignoreCase = true) &&
+            trimmed[8].isWhitespace()
+        ) {
+            return true to trimmed.substring(8).trim().ifBlank { null }
+        }
+        return false to null
+    }
+
+    private fun resolveCompactionTarget(settings: io.bk.nekodive.data.AppSettings): ProviderModelTarget? {
+        val selected = settings.selectedTarget()
+        if (selected != null && !selected.isSkydiveModel && modelClient.credentials.hasCredential(selected.provider)) {
+            return selected
+        }
+        // If a live-streaming Skydive model is selected, prefer a standard text model on the same provider first.
+        val sameProvider = selected?.provider
+        if (sameProvider != null && modelClient.credentials.hasCredential(sameProvider)) {
+            val fallbackTarget = sameProvider.models
+                .asSequence()
+                .filter { it.isEnabled }
+                .map { ProviderModelTarget(sameProvider, it) }
+                .firstOrNull { !it.isSkydiveModel }
+            if (fallbackTarget != null) {
+                return fallbackTarget
+            }
+        }
+        for (provider in settings.providers) {
+            if (!provider.isEnabled || !modelClient.credentials.hasCredential(provider)) continue
+            val candidate = provider.models
+                .asSequence()
+                .filter { it.isEnabled }
+                .map { ProviderModelTarget(provider, it) }
+                .firstOrNull { !it.isSkydiveModel }
+            if (candidate != null) return candidate
+        }
+        return null
+    }
+
+    private fun resolveContextWindow(target: ProviderModelTarget): Int =
+        target.model.effectiveContextWindow?.takeIf { it > 0 }
+            ?: estimateContextLimit(target.model.modelId).takeIf { it > 0 }
+            ?: ContextCompactor.DEFAULT_CONTEXT_WINDOW_FALLBACK
+
+    private suspend fun runConversationCompaction(
+        expectedConversationId: String?,
+        target: ProviderModelTarget,
+        speedTier: SpeedTier,
+        endIndexOverride: Int?,
+        isManual: Boolean,
+        isOverflowRecovery: Boolean,
+        customInstructions: String?,
+        updateStatusWhenDone: Boolean,
+        generation: Long? = null,
+    ): CompactionResult {
+        val (messagesSnapshot, compactionSnapshot, startEpoch) = synchronized(historyLock) {
+            Triple(conversationHistory.toList(), compactionState, historyEpoch)
+        }
+        val snapshotEndIndex = (endIndexOverride ?: messagesSnapshot.size).coerceIn(0, messagesSnapshot.size)
+        val usageSnapshot = _state.value.contextUsage
+        val result = contextCompactor.compactConversation(
+            target = target,
+            speedTier = speedTier,
+            allMessages = messagesSnapshot,
+            endIndex = snapshotEndIndex,
+            currentState = compactionSnapshot,
+            lastUsage = usageSnapshot,
+            isManual = isManual,
+            isOverflowRecovery = isOverflowRecovery,
+            customInstructions = customInstructions,
+        )
+
+        if (generation != null && compactionGeneration.get() != generation) {
+            return CompactionResult.Skipped("压缩已取消")
+        }
+        if (_state.value.activeConversationId != expectedConversationId) {
+            return CompactionResult.Skipped("会话已切换")
+        }
+
+        when (result) {
+            is CompactionResult.Compacted -> {
+                val committed = synchronized(historyLock) {
+                    if (historyEpoch != startEpoch ||
+                        _state.value.activeConversationId != expectedConversationId ||
+                        (generation != null && compactionGeneration.get() != generation) ||
+                        conversationHistory.size < result.compactedUpToIndex
+                    ) {
+                        null
+                    } else {
+                        val next = CompactionState(
+                            summary = result.summary,
+                            compactedUpToIndex = result.compactedUpToIndex,
+                            compactedCount = compactionState.compactedCount + 1,
+                        )
+                        compactionState = next
+                        lastUsageAnchorMessageIndex = snapshotEndIndex.coerceAtMost(conversationHistory.size)
+                        historyEpoch++
+                        next
+                    }
+                }
+                if (committed == null) {
+                    if ((generation == null || compactionGeneration.get() == generation) &&
+                        _state.value.activeConversationId == expectedConversationId
+                    ) {
+                        _state.update {
+                            it.copy(
+                                isCompacting = false,
+                                statusLabel = if (updateStatusWhenDone && !it.isRunning) "等待中" else it.statusLabel,
+                            )
+                        }
+                    }
+                    return CompactionResult.Skipped("会话上下文已变更")
+                }
+
+                val contextWindow = resolveContextWindow(target)
+                val updatedUsage = TokenUsage(
+                    inputTokens = result.tokensAfter,
+                    cachedTokens = 0,
+                    outputTokens = 0,
+                    contextLimit = contextWindow,
+                )
+                val notice = if (isManual) {
+                    "已压缩 ${result.compactedMessageCount} 条历史消息（约 ${formatCompactTokenCount(result.tokensBefore)} → ${formatCompactTokenCount(result.tokensAfter)}）"
+                } else {
+                    "已自动压缩 ${result.compactedMessageCount} 条早期上下文"
+                }
+                taskLogRepository.log(
+                    LogLevel.Info,
+                    TAG,
+                    "Context compacted (manual=$isManual, overflow=$isOverflowRecovery, msgs=${result.compactedMessageCount}, tokens=${result.tokensBefore}->${result.tokensAfter}, count=${committed.compactedCount})",
+                )
+                _state.update {
+                    it.copy(
+                        isCompacting = false,
+                        statusLabel = if (updateStatusWhenDone) "等待中" else it.statusLabel,
+                        contextUsage = updatedUsage,
+                        compactedCount = committed.compactedCount,
+                        hasCompactedSummary = committed.hasSummary,
+                        compactionNotice = notice,
+                    )
+                }
+                persistActiveConversationSnapshot()
+                if (updateStatusWhenDone && OverlayStateBus.state.value.capsuleVisible) {
+                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = true)
+                    if (isManual && settingsRepository.settings.value.overlayVoice.replyWindowEnabled) {
+                        OverlayStateBus.updateReply(notice, visible = true, streaming = false)
+                    }
+                }
+            }
+            is CompactionResult.Skipped -> {
+                _state.update {
+                    it.copy(
+                        isCompacting = false,
+                        statusLabel = if (updateStatusWhenDone) "等待中" else it.statusLabel,
+                        compactionNotice = if (isManual) result.reason else it.compactionNotice,
+                    )
+                }
+                if (updateStatusWhenDone && OverlayStateBus.state.value.capsuleVisible) {
+                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = true)
+                    if (isManual && settingsRepository.settings.value.overlayVoice.replyWindowEnabled) {
+                        OverlayStateBus.updateReply(result.reason, visible = true, streaming = false)
+                    }
+                }
+            }
+            is CompactionResult.Failed -> {
+                val failureNotice = "上下文压缩失败：${result.reason}"
+                taskLogRepository.log(LogLevel.Warn, TAG, failureNotice)
+                _state.update {
+                    it.copy(
+                        isCompacting = false,
+                        statusLabel = if (updateStatusWhenDone) "等待中" else it.statusLabel,
+                        compactionNotice = if (isManual) failureNotice else it.compactionNotice,
+                    )
+                }
+                if (updateStatusWhenDone && OverlayStateBus.state.value.capsuleVisible) {
+                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = true)
+                    if (isManual && settingsRepository.settings.value.overlayVoice.replyWindowEnabled) {
+                        OverlayStateBus.updateReply(failureNotice, visible = true, streaming = false)
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    private fun maybeSchedulePostTurnAutoCompaction(
+        conversationId: String?,
+        lastUsage: TokenUsage,
+    ) {
+        if (conversationId == null) return
+        val settings = settingsRepository.settings.value
+        val target = resolveCompactionTarget(settings) ?: return
+        val contextWindow = resolveContextWindow(target)
+        val postTurnTokens = synchronized(historyLock) {
+            if (conversationHistory.size <= compactionState.compactedUpToIndex) return
+            contextCompactor.estimateActiveContextTokens(
+                lastUsage = lastUsage,
+                allMessages = conversationHistory.toList(),
+                compactionState = compactionState,
+                usageAnchorIndex = lastUsageAnchorMessageIndex,
+            )
+        }
+        val shouldCompact = contextCompactor.shouldAutoCompact(postTurnTokens, contextWindow) ||
+            contextCompactor.isContextOverflowUsage(lastUsage, contextWindow)
+        if (!shouldCompact) return
+
+        val generation = compactionGeneration.incrementAndGet()
+        compactionJob?.cancel()
+        _state.update { it.copy(isCompacting = true) }
+        compactionJob = scope.launch {
+            try {
+                runConversationCompaction(
+                    expectedConversationId = conversationId,
+                    target = target,
+                    speedTier = settings.effectiveSpeedTier(),
+                    endIndexOverride = null,
+                    isManual = false,
+                    isOverflowRecovery = false,
+                    customInstructions = null,
+                    updateStatusWhenDone = false,
+                    generation = generation,
+                )
+            } catch (_: CancellationException) {
+                if (compactionGeneration.get() == generation) {
+                    _state.update { it.copy(isCompacting = false) }
+                }
+            }
+        }
+    }
+
+    private fun formatCompactTokenCount(tokens: Int): String = when {
+        tokens >= 1_000_000 -> String.format(Locale.US, "%.1fM", tokens / 1_000_000f)
+        tokens >= 1_000 -> String.format(Locale.US, "%.1fk", tokens / 1_000f)
+        else -> tokens.toString()
     }
 
     private fun buildSessionProgressSummary(session: TaskSessionLog): String = buildString {
@@ -1313,11 +1965,6 @@ class AgentOrchestrator(
             append("（已执行 ${session.steps.size} 步：$recent）")
         }
     }.trim()
-
-    private fun isContinuationPrompt(prompt: String): Boolean {
-        val normalized = prompt.trim().lowercase(Locale.ROOT)
-        return normalized.length <= 24 && CONTINUATION_MARKERS.any { normalized.contains(it) }
-    }
 
     private fun publishError(message: String) {
         taskLogRepository.log(LogLevel.Warn, TAG, message)
@@ -1349,10 +1996,16 @@ class AgentOrchestrator(
 
     private fun buildSkydiveSessionContext(
         goal: String,
+        contextSummary: String?,
         history: List<ConversationMessage>,
         previousSteps: List<TaskStepLog>,
     ): String = buildString {
         appendLine("Current user goal: $goal")
+        if (!contextSummary.isNullOrBlank()) {
+            appendLine()
+            appendLine("Prior compacted conversation summary:")
+            appendLine(contextSummary.trim())
+        }
         val recentMessages = history.takeLast(6)
         if (recentMessages.isNotEmpty()) {
             appendLine()
@@ -1404,7 +2057,7 @@ class AgentOrchestrator(
     private fun buildLoopHistory(
         priorHistory: List<ConversationMessage>,
         initialPrompt: String,
-        compactedNotes: List<String>,
+        stepSummary: String?,
         stepHistory: List<ConversationMessage>,
         stepIndex: Int,
     ): List<ConversationMessage> {
@@ -1413,11 +2066,11 @@ class AgentOrchestrator(
             addAll(priorHistory)
             // Keep the active task goal pinned at the start of the loop so long tasks never lose it.
             add(ConversationMessage(role = "user", text = "[Task Goal] $initialPrompt"))
-            if (compactedNotes.isNotEmpty()) {
+            if (!stepSummary.isNullOrBlank()) {
                 add(
                     ConversationMessage(
                         role = "user",
-                        text = "Earlier steps summary: ${compactedNotes.takeLast(MAX_COMPACTED_NOTES).joinToString(" | ")}",
+                        text = ContextCompactor.formatInjectedSummary(stepSummary),
                     ),
                 )
             }
@@ -1425,22 +2078,61 @@ class AgentOrchestrator(
         }
     }
 
-    private fun compactStepHistoryIfNeeded(
+    private suspend fun compactStepHistoryIfNeeded(
+        turnId: Long,
+        target: ProviderModelTarget,
+        speedTier: SpeedTier,
+        taskGoal: String,
         stepHistory: MutableList<ConversationMessage>,
-        compactedNotes: MutableList<String>,
-    ) {
-        if (stepHistory.size <= MAX_LOOP_HISTORY_MESSAGES) return
-        val chunkSize = LOOP_HISTORY_COMPACT_CHUNK.coerceAtMost(stepHistory.size)
-        val dropped = stepHistory.subList(0, chunkSize).toList()
-        stepHistory.subList(0, chunkSize).clear()
-        val summary = dropped.joinToString("; ") { msg ->
-            val role = if (msg.role == "assistant") "A" else "U"
-            "$role:${msg.text.replace('\n', ' ').trim().take(72)}"
+        previousSummary: String?,
+        lastTopPackage: String?,
+    ): String? {
+        val estimatedTokens = ContextCompactor.estimateHistoryTokens(stepHistory)
+        if (stepHistory.size <= MAX_LOOP_HISTORY_MESSAGES && estimatedTokens <= MAX_STEP_HISTORY_TOKENS) {
+            return previousSummary
         }
-        compactedNotes += summary.take(MAX_COMPACTED_NOTE_CHARS)
-        while (compactedNotes.size > MAX_COMPACTED_NOTES) {
-            compactedNotes.removeAt(0)
-        }
+        return compactStepHistorySlice(
+            turnId = turnId,
+            target = target,
+            speedTier = speedTier,
+            taskGoal = taskGoal,
+            previousSummary = previousSummary,
+            stepHistory = stepHistory,
+            keepRecent = KEEP_RECENT_STEP_MESSAGES,
+            lastTopPackage = lastTopPackage,
+        )
+    }
+
+    private suspend fun compactStepHistorySlice(
+        turnId: Long,
+        target: ProviderModelTarget,
+        speedTier: SpeedTier,
+        taskGoal: String,
+        previousSummary: String?,
+        stepHistory: MutableList<ConversationMessage>,
+        keepRecent: Int,
+        lastTopPackage: String?,
+    ): String? {
+        val dropCount = (stepHistory.size - keepRecent).coerceAtLeast(0)
+        if (dropCount <= 0) return previousSummary
+        val dropped = stepHistory.subList(0, dropCount).toList()
+        if (!isTurnActive(turnId)) return previousSummary
+        val result = contextCompactor.compactStepHistory(
+            target = target,
+            speedTier = speedTier,
+            taskGoal = taskGoal,
+            previousSummary = previousSummary,
+            stepsToCompact = dropped,
+            lastTopPackage = lastTopPackage,
+        )
+        if (!isTurnActive(turnId)) return previousSummary
+        stepHistory.subList(0, dropCount).clear()
+        taskLogRepository.log(
+            LogLevel.Info,
+            TAG,
+            "Intra-loop step history compacted (dropped=$dropCount, kept=${stepHistory.size}, fallback=${result.usedFallback})",
+        )
+        return result.summary.takeIf(String::isNotBlank) ?: previousSummary
     }
 
     private fun shouldContinueAfterEmptyActions(
@@ -1577,19 +2269,18 @@ class AgentOrchestrator(
         const val TAG = "AgentOrchestrator"
         const val MAX_STEPS = 120
         const val MAX_SKYDIVE_STEPS = 240
-        const val MAX_HISTORY_MESSAGES = 24
+        const val MAX_UI_HISTORY_MESSAGES = 500
         const val MAX_SESSION_HISTORY = 20
         const val MAX_LOOP_HISTORY_MESSAGES = 24
-        const val LOOP_HISTORY_COMPACT_CHUNK = 12
-        const val MAX_COMPACTED_NOTES = 4
-        const val MAX_COMPACTED_NOTE_CHARS = 360
+        const val KEEP_RECENT_STEP_MESSAGES = 12
+        const val OVERFLOW_KEEP_RECENT_STEP_MESSAGES = 4
+        const val MAX_STEP_HISTORY_TOKENS = 12_000
         const val MAX_STEP_REPLY_HISTORY_CHARS = 180
         const val MAX_CONSECUTIVE_EMPTY_ACTION_NUDGES = 2
         const val DEFAULT_UI_TREE_TIMEOUT_MS = 200L
         const val BROWSER_GAME_UI_TREE_TIMEOUT_MS = 150L
         const val A11Y_BACKOFF_FAILURE_THRESHOLD = 2
         const val A11Y_BACKOFF_SKIP_STEPS = 6
-        val CONTINUATION_MARKERS = listOf("继续", "接着", "再试", "重试", "恢复", "continue", "resume", "retry")
         const val MAX_RECENT_SKYDIVE_ACTIONS = 12
         const val STEP_SNAPSHOT_INTERVAL = 4
         const val SKYDIVE_SNAPSHOT_INTERVAL_STEPS = 5

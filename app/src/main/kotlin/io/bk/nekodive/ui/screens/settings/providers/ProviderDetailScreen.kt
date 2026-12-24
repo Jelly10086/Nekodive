@@ -52,9 +52,10 @@ import io.bk.nekodive.data.provider.availableAccountMode
 import io.bk.nekodive.model.ModelClient
 import io.bk.nekodive.model.auth.OAuthEndpoints
 import io.bk.nekodive.model.provider.ProviderUrls
-import io.bk.nekodive.ui.kit.glass.LocalNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
+import io.bk.nekodive.ui.kit.glass.NekoGlassPopupHost
 import io.bk.nekodive.ui.kit.glass.captureNekoGlassBackdrop
+import io.bk.nekodive.ui.kit.glass.currentNekoGlassOverlayBackdrop
 import io.bk.nekodive.ui.kit.glass.rememberDemandNekoBackdrop
 import io.bk.nekodive.ui.kit.glass.rememberNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.layout.NekoAdaptiveTopAppBar
@@ -84,7 +85,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Show
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
@@ -118,7 +118,7 @@ fun ProviderDetailScreen(
     val surfaceColor = MiuixTheme.colorScheme.surface
     val pageBackdrop = rememberNekoGlassBackdrop(surfaceColor)
     val sceneBackdrop = rememberDemandNekoBackdrop(surfaceColor)
-    val sheetBackdrop = LocalNekoGlassBackdrop.current ?: sceneBackdrop
+    val overlayBackdrop = currentNekoGlassOverlayBackdrop(sceneBackdrop) ?: sceneBackdrop
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { if (isNew) 1 else detailTabs.size })
     val configListState = rememberLazyListState()
     val modelsListState = rememberLazyListState()
@@ -142,7 +142,7 @@ fun ProviderDetailScreen(
                 .fillMaxSize()
                 .then(sceneBackdrop.captureModifier()),
             containerColor = surfaceColor,
-            popupHost = { MiuixPopupHost() },
+            popupHost = { NekoGlassPopupHost() },
             topBar = {
                 NekoAdaptiveTopAppBar(
                     title = if (isNew) stringResource(R.string.st_prov_new_title) else provider.displayName(context),
@@ -202,7 +202,7 @@ fun ProviderDetailScreen(
                             scrollBehavior = modelsScrollBehavior,
                             sidePadding = sidePadding,
                             topPadding = topPadding,
-                            pageBackdrop = sheetBackdrop,
+                            pageBackdrop = overlayBackdrop,
                             onOpenModelEditor = { modelId -> onOpenModelEditor(provider.id, modelId) },
                             onShowDialog = { dialogHost = it },
                         )
@@ -210,7 +210,7 @@ fun ProviderDetailScreen(
                 }
             }
         }
-        dialogHost?.invoke(sceneBackdrop)
+        dialogHost?.invoke(overlayBackdrop)
     }
 }
 
@@ -377,7 +377,7 @@ private fun ProviderConfigTab(
                         summary = draft.protocol.localizedSummary(context),
                         items = protocolOptions.map { it.displayName },
                         selectedIndex = protocolOptions.indexOf(draft.protocol).coerceAtLeast(0),
-                        backdrop = null,
+                        backdrop = currentNekoGlassOverlayBackdrop(),
                         enabled = !busy,
                         onSelectedIndexChange = { index ->
                             protocolOptions.getOrNull(index)?.let { next ->
@@ -394,7 +394,7 @@ private fun ProviderConfigTab(
                             stringResource(R.string.st_prov_auth_account),
                         ),
                         selectedIndex = if (draft.isAccount) 1 else 0,
-                        backdrop = null,
+                        backdrop = currentNekoGlassOverlayBackdrop(),
                         enabled = !busy,
                         onSelectedIndexChange = { index ->
                             draft = draft.withAuthMode(if (index == 0) ProviderAuthMode.API_KEY else accountMode, provider)

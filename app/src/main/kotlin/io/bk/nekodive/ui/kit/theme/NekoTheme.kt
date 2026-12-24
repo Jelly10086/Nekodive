@@ -55,7 +55,10 @@ fun NekoTheme(
         )
         MiuixTheme(controller = controller) {
             // Read MiuixTheme.colorScheme directly so Compose tracks in-place mutableStateOf updates.
-            val resolved = applyPureBlack(MiuixTheme.colorScheme, appearance.pureBlackEnabled && isDark)
+            val resolved = applyPureBlack(
+                MiuixTheme.colorScheme,
+                appearance.monetEnabled && appearance.pureBlackEnabled && isDark,
+            )
             MiuixTheme(colors = resolved) {
                 CompositionLocalProvider(
                     LocalContentColor provides resolved.onBackground,
@@ -68,8 +71,7 @@ fun NekoTheme(
             }
         }
     } else {
-        val baseColors = NekoColorTokens.toMiuixColors(appearance.themeMode, systemDark)
-        val resolved = applyPureBlack(baseColors, appearance.pureBlackEnabled && isDark)
+        val resolved = NekoColorTokens.toMiuixColors(appearance.themeMode, systemDark)
         MiuixTheme(colors = resolved) {
             CompositionLocalProvider(
                 LocalContentColor provides resolved.onBackground,
@@ -98,10 +100,7 @@ fun rememberPreviewColors(
     val systemDark = isSystemInDarkTheme()
     val isDark = resolveDarkMode(mode, systemDark)
     if (!appearance.monetEnabled) {
-        val base = NekoColorTokens.toMiuixColors(mode, systemDark)
-        return remember(base, appearance.pureBlackEnabled, isDark) {
-            applyPureBlack(base, appearance.pureBlackEnabled && isDark)
-        }
+        return NekoColorTokens.toMiuixColors(mode, systemDark)
     }
     val controller = rememberNekoThemeController(
         appearance = appearance,
@@ -110,8 +109,8 @@ fun rememberPreviewColors(
         preserveSystemMode = false,
     )
     val raw = controller.currentColors()
-    return remember(raw, appearance.pureBlackEnabled, isDark) {
-        applyPureBlack(raw, appearance.pureBlackEnabled && isDark)
+    return remember(raw, appearance.monetEnabled, appearance.pureBlackEnabled, isDark) {
+        applyPureBlack(raw, appearance.monetEnabled && appearance.pureBlackEnabled && isDark)
     }
 }
 

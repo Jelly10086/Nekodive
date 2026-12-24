@@ -30,15 +30,14 @@
     <!-- Settings root -->
     <string name="st_title_settings">Settings</string>
     <string name="st_group_general">General</string>
-    <string name="st_language_title">Language</string>
-    <string name="st_keep_screen_on_title">Keep screen on while running</string>
-    <string name="st_item_appearance">Appearance</string>
     <string name="st_item_model_providers">Model providers</string>
-    <string name="st_group_runtime">Runtime</string>
     <string name="st_item_permissions_engine">Permissions &amp; engine</string>
     <string name="st_item_overlay_voice">Overlay &amp; voice</string>
+    <string name="st_item_appearance">Appearance</string>
+    <string name="st_language_title">Language</string>
+    <string name="st_keep_screen_on_title">Keep screen on while running</string>
+    <string name="st_group_advanced">Advanced</string>
     <string name="st_item_logs">Logs</string>
-    <string name="st_group_extensions">Extensions</string>
     <string name="st_item_mcp_server">MCP server</string>
     <string name="st_group_other">Other</string>
     <string name="st_item_about">About</string>

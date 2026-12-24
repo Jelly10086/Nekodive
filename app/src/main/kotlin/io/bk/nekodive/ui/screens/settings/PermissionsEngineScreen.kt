@@ -132,45 +132,6 @@ fun PermissionsEngineScreen(
                 )
 
                 ArrowPreference(
-                    title = "Shizuku",
-                    summary = stringResource(
-                        when {
-                            permissionHealth.shizukuBound -> R.string.st_perm_shizuku_connected
-                            permissionHealth.shizukuGranted -> R.string.st_perm_shizuku_granted_waiting
-                            permissionHealth.shizukuRunning -> R.string.st_perm_shizuku_tap_to_grant
-                            else -> R.string.st_perm_shizuku_not_running
-                        },
-                    ),
-                    endActions = {
-                        val kind = when {
-                            permissionHealth.shizukuGranted -> StatusBadgeKind.Ok
-                            permissionHealth.shizukuRunning -> StatusBadgeKind.Pending
-                            else -> StatusBadgeKind.Error
-                        }
-                        StatusBadge(
-                            kind = kind,
-                            contentDescription = stringResource(
-                                when (kind) {
-                                    StatusBadgeKind.Ok -> R.string.st_perm_status_granted
-                                    StatusBadgeKind.Pending -> R.string.st_perm_status_pending
-                                    StatusBadgeKind.Error -> R.string.st_perm_shizuku_not_running
-                                },
-                            ),
-                        )
-                    },
-                    onClick = {
-                        val requested = permissionHealthRepository.requestShizukuPermission()
-                        if (!requested) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.st_perm_shizuku_start_first),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                    },
-                )
-
-                ArrowPreference(
                     title = stringResource(R.string.st_perm_overlay),
                     summary = stringResource(R.string.st_perm_overlay_summary),
                     endActions = {
@@ -210,6 +171,45 @@ fun PermissionsEngineScreen(
                         )
                     },
                     onClick = ::openAppDetails,
+                )
+
+                ArrowPreference(
+                    title = "Shizuku",
+                    summary = stringResource(
+                        when {
+                            permissionHealth.shizukuBound -> R.string.st_perm_shizuku_connected
+                            permissionHealth.shizukuGranted -> R.string.st_perm_shizuku_granted_waiting
+                            permissionHealth.shizukuRunning -> R.string.st_perm_shizuku_tap_to_grant
+                            else -> R.string.st_perm_shizuku_not_running
+                        },
+                    ),
+                    endActions = {
+                        val kind = when {
+                            permissionHealth.shizukuGranted -> StatusBadgeKind.Ok
+                            permissionHealth.shizukuRunning -> StatusBadgeKind.Pending
+                            else -> StatusBadgeKind.Error
+                        }
+                        StatusBadge(
+                            kind = kind,
+                            contentDescription = stringResource(
+                                when (kind) {
+                                    StatusBadgeKind.Ok -> R.string.st_perm_status_granted
+                                    StatusBadgeKind.Pending -> R.string.st_perm_status_pending
+                                    StatusBadgeKind.Error -> R.string.st_perm_shizuku_not_running
+                                },
+                            ),
+                        )
+                    },
+                    onClick = {
+                        val requested = permissionHealthRepository.requestShizukuPermission()
+                        if (!requested) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.st_perm_shizuku_start_first),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
                 )
 
                 ArrowPreference(

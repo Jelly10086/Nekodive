@@ -33,7 +33,7 @@ import io.bk.nekodive.engine.PermissionHealthState
 import io.bk.nekodive.i18n.AppLanguage
 import io.bk.nekodive.mcp.McpServer
 import io.bk.nekodive.model.ModelClient
-import io.bk.nekodive.ui.kit.glass.LocalNekoGlassBackdrop
+import io.bk.nekodive.ui.kit.glass.currentNekoGlassOverlayBackdrop
 import io.bk.nekodive.ui.kit.icons.NekoIcons
 import io.bk.nekodive.ui.screens.logs.LogsScreen
 import io.bk.nekodive.ui.screens.settings.providers.ModelProviderListScreen
@@ -48,7 +48,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
 import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -103,7 +102,7 @@ fun SettingsHostScreen(
     ) {
         val isDualPane = maxWidth >= DualPaneMinWidth
         val initialDetail = if (initialSubRoute == SettingsSubRoute.Root) {
-            SettingsSubRoute.Appearance
+            SettingsSubRoute.Models
         } else {
             initialSubRoute
         }
@@ -114,7 +113,7 @@ fun SettingsHostScreen(
                 mutableStateListOf<NavKey>(initialDetail)
             }
             val currentDetail = detailStack.lastOrNull() as? SettingsSubRoute
-                ?: SettingsSubRoute.Appearance
+                ?: SettingsSubRoute.Models
             val highlightedRoute = when (currentDetail) {
                 is SettingsSubRoute.ProviderDetail,
                 is SettingsSubRoute.ModelEditor,
@@ -124,7 +123,7 @@ fun SettingsHostScreen(
             }
 
             fun selectDetail(route: SettingsSubRoute) {
-                // Read the live top of detailStack directly so the local function does not capture a stale currentDetail when switching back to Appearance.
+                // Read the live top of detailStack directly so the local function does not capture a stale currentDetail when switching back to the default route.
                 if (detailStack.lastOrNull() == route) return
                 detailStack.clear()
                 detailStack.add(route)
@@ -459,55 +458,6 @@ private fun SettingsRootScreen(
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
-                GlassDropdownPreference(
-                    title = stringResource(R.string.st_language_title),
-                    items = languageLabels,
-                    selectedIndex = languages.indexOf(settings.appLanguage).coerceAtLeast(0),
-                    backdrop = LocalNekoGlassBackdrop.current,
-                    startAction = {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Translate),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(end = 12.dp)
-                                .size(20.dp),
-                            tint = iconTint,
-                        )
-                    },
-                    onSelectedIndexChange = { index ->
-                        languages.getOrNull(index)?.let(settingsRepository::setAppLanguage)
-                    },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.st_keep_screen_on_title),
-                    checked = settings.keepScreenOnWhileRunning,
-                    startAction = {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.DisplayBrightness),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(end = 12.dp)
-                                .size(20.dp),
-                            tint = iconTint,
-                        )
-                    },
-                    onCheckedChange = settingsRepository::setKeepScreenOnWhileRunning,
-                )
-                ArrowPreference(
-                    title = stringResource(R.string.st_item_appearance),
-                    startAction = {
-                        Icon(
-                            imageVector = NekoIcons.Sun,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(end = 12.dp)
-                                .size(20.dp),
-                            tint = iconTint,
-                        )
-                    },
-                    holdDownState = selectedRoute == SettingsSubRoute.Appearance,
-                    onClick = { onNavigate(SettingsSubRoute.Appearance) },
-                )
                 ArrowPreference(
                     title = stringResource(R.string.st_item_model_providers),
                     startAction = {
@@ -523,16 +473,6 @@ private fun SettingsRootScreen(
                     holdDownState = selectedRoute == SettingsSubRoute.Models,
                     onClick = { onNavigate(SettingsSubRoute.Models) },
                 )
-            }
-        }
-
-        item(key = "group_runtime") {
-            SmallTitle(text = stringResource(R.string.st_group_runtime))
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-            ) {
                 ArrowPreference(
                     title = stringResource(R.string.st_item_permissions_engine),
                     startAction = {
@@ -564,6 +504,65 @@ private fun SettingsRootScreen(
                     onClick = { onNavigate(SettingsSubRoute.OverlayVoice) },
                 )
                 ArrowPreference(
+                    title = stringResource(R.string.st_item_appearance),
+                    startAction = {
+                        Icon(
+                            imageVector = NekoIcons.MagicWand,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .size(20.dp),
+                            tint = iconTint,
+                        )
+                    },
+                    holdDownState = selectedRoute == SettingsSubRoute.Appearance,
+                    onClick = { onNavigate(SettingsSubRoute.Appearance) },
+                )
+                GlassDropdownPreference(
+                    title = stringResource(R.string.st_language_title),
+                    items = languageLabels,
+                    selectedIndex = languages.indexOf(settings.appLanguage).coerceAtLeast(0),
+                    backdrop = currentNekoGlassOverlayBackdrop(),
+                    startAction = {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Translate),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .size(20.dp),
+                            tint = iconTint,
+                        )
+                    },
+                    onSelectedIndexChange = { index ->
+                        languages.getOrNull(index)?.let(settingsRepository::setAppLanguage)
+                    },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.st_keep_screen_on_title),
+                    checked = settings.keepScreenOnWhileRunning,
+                    startAction = {
+                        Icon(
+                            imageVector = NekoIcons.Brightness,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .size(20.dp),
+                            tint = iconTint,
+                        )
+                    },
+                    onCheckedChange = settingsRepository::setKeepScreenOnWhileRunning,
+                )
+            }
+        }
+
+        item(key = "group_advanced") {
+            SmallTitle(text = stringResource(R.string.st_group_advanced))
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                ArrowPreference(
                     title = stringResource(R.string.st_item_logs),
                     startAction = {
                         Icon(
@@ -578,16 +577,6 @@ private fun SettingsRootScreen(
                     holdDownState = selectedRoute == SettingsSubRoute.Logs,
                     onClick = { onNavigate(SettingsSubRoute.Logs) },
                 )
-            }
-        }
-
-        item(key = "group_extensions") {
-            SmallTitle(text = stringResource(R.string.st_group_extensions))
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-            ) {
                 ArrowPreference(
                     title = stringResource(R.string.st_item_mcp_server),
                     startAction = {

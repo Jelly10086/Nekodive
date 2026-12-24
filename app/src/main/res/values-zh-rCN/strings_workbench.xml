@@ -103,6 +103,10 @@
     <string name="wb_compacting_banner">正在压缩上下文…</string>
     <string name="wb_compaction_dismiss">关闭提示</string>
 
+    <!-- Slash commands -->
+    <string name="wb_slash_compact_description">压缩当前对话上下文</string>
+    <string name="wb_slash_compact_arg_hint">[可选侧重点]</string>
+
     <!-- Model & thinking popover -->
     <string name="wb_model_fast_mode">快速模式</string>
     <string name="wb_speed_standard">标准</string>

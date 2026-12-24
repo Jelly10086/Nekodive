@@ -70,7 +70,6 @@ import io.bk.nekodive.data.TaskSessionStatus
 import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.ui.kit.glass.LocalNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
-import io.bk.nekodive.ui.kit.glass.rememberNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.glass.rememberSymbolVector
 import io.bk.nekodive.ui.kit.icons.NekoIcons
 import io.bk.nekodive.ui.kit.layout.MaxPageContentWidth
@@ -397,8 +396,7 @@ fun LogsScreen(
                 },
             )
         },
-        topBarBottomContent = { backdrop ->
-            val fallbackBackdrop = rememberNekoGlassBackdrop(scheme.surface)
+        topBarBottomContent = { backdrop, isGlassActive ->
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -410,7 +408,8 @@ fun LogsScreen(
                         selectedTab = index
                         activeMenu = LogsMenu.None
                     },
-                    backdrop = backdrop ?: fallbackBackdrop,
+                    backdrop = backdrop,
+                    surfaceAlpha = if (isGlassActive) 1f else 0f,
                     modifier = Modifier
                         .widthIn(max = MaxPageContentWidth)
                         .fillMaxWidth()

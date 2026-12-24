@@ -124,19 +124,6 @@ fun McpSettingsScreen(
                     },
                 )
                 ArrowPreference(
-                    title = stringResource(R.string.st_mcp_endpoint),
-                    summary = endpointUrl,
-                    onClick = {
-                        val clipboard = context.getSystemService(ClipboardManager::class.java)
-                        clipboard?.setPrimaryClip(ClipData.newPlainText("MCP Endpoint", endpointUrl))
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.st_copied_to_clipboard),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                )
-                ArrowPreference(
                     title = stringResource(R.string.st_mcp_port),
                     endActions = {
                         Text(
@@ -150,6 +137,19 @@ fun McpSettingsScreen(
                         showPortDialog = true
                     },
                     holdDownState = showPortDialog,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.st_mcp_endpoint),
+                    summary = endpointUrl,
+                    onClick = {
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("MCP Endpoint", endpointUrl))
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.st_copied_to_clipboard),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                 )
             }
         }

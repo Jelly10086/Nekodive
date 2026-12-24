@@ -32,6 +32,7 @@ import io.bk.nekodive.data.provider.ReasoningEffort
 import io.bk.nekodive.model.provider.CustomBody
 import io.bk.nekodive.model.provider.ProviderUrls
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
+import io.bk.nekodive.ui.kit.glass.currentNekoGlassOverlayBackdrop
 import io.bk.nekodive.ui.kit.layout.NekoScaffoldPage
 import io.bk.nekodive.ui.kit.layout.NekoTopBarActionButton
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -298,7 +299,7 @@ fun ProviderModelEditScreen(
                         title = stringResource(R.string.st_prov_protocol),
                         items = options.map { it?.displayName ?: followProviderLabel },
                         selectedIndex = options.indexOf(protocolOverride).coerceAtLeast(0),
-                        backdrop = null,
+                        backdrop = currentNekoGlassOverlayBackdrop(),
                         onSelectedIndexChange = { index -> protocolOverride = options.getOrNull(index) },
                     )
                     if (protocolOverride != null || baseUrlOverride.isNotBlank()) {

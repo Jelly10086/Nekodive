@@ -3,6 +3,8 @@
 
 package io.bk.nekodive.ui.kit.components
 
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -11,6 +13,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +26,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -34,12 +41,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -123,8 +133,22 @@ fun AgentStatusCapsule(
         }
     }
 
+    val matchedSlashCommand = if (isEditing) {
+        matchCapsuleSlashCommand(draftState.text.toString())
+    } else {
+        null
+    }
+    var displayedSlashCommand by remember { mutableStateOf<CapsuleSlashCommand?>(null) }
+    if (matchedSlashCommand != null) {
+        displayedSlashCommand = matchedSlashCommand
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .graphicsLayer {
                 scaleX = scale.value
                 scaleY = scale.value
@@ -294,6 +318,75 @@ fun AgentStatusCapsule(
             onClick = onActionClick,
         )
     }
+
+    // Expands downward inside the top-anchored WRAP_CONTENT overlay window so the input row never jumps.
+    AnimatedVisibility(
+        visible = matchedSlashCommand != null,
+        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(tween(140)),
+        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(tween(110)),
+    ) {
+        val command = displayedSlashCommand ?: return@AnimatedVisibility
+        Row(
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .width(292.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.capsuleBackground)
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                .clickable {
+                    val completed = "${command.command} "
+                    draftState.edit {
+                        replace(0, length, completed)
+                        placeCursorAtEnd()
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = NekoIcons.Sparkles,
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = command.command,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+            Text(
+                text = stringResource(command.descriptionRes),
+                color = Color(0xB3FFFFFF),
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+    }
+    }
+}
+
+private data class CapsuleSlashCommand(
+    val command: String,
+    @param:StringRes val descriptionRes: Int,
+)
+
+private val CapsuleSlashCommands = listOf(
+    CapsuleSlashCommand(
+        command = "/compact",
+        descriptionRes = R.string.wb_slash_compact_description,
+    ),
+)
+
+private fun matchCapsuleSlashCommand(input: String): CapsuleSlashCommand? {
+    val raw = input.trimStart()
+    val token = if (raw.startsWith('\uFF0F')) "/${raw.substring(1)}" else raw
+    if (!token.startsWith('/') || token.any { it.isWhitespace() }) return null
+    return CapsuleSlashCommands.firstOrNull { it.command.startsWith(token, ignoreCase = true) }
 }
 
 @Composable

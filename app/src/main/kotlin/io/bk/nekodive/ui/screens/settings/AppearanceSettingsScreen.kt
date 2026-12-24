@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.bk.nekodive.R
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
+import io.bk.nekodive.ui.kit.glass.currentNekoGlassOverlayBackdrop
 import io.bk.nekodive.ui.kit.layout.NekoScaffoldPage
 import io.bk.nekodive.ui.kit.theme.AppearanceSettings
 import io.bk.nekodive.ui.kit.theme.NekoAccentColor
@@ -271,7 +272,7 @@ fun AppearanceSettingsScreen(
                             title = stringResource(R.string.st_appearance_palette_style),
                             items = paletteStyleLabels,
                             selectedIndex = appearance.paletteStyle.ordinal,
-                            backdrop = null,
+                            backdrop = currentNekoGlassOverlayBackdrop(),
                             onSelectedIndexChange = { index ->
                                 paletteStyles.getOrNull(index)?.let { style ->
                                     onUpdate { it.copy(paletteStyle = style) }
@@ -282,7 +283,7 @@ fun AppearanceSettingsScreen(
                             title = stringResource(R.string.st_appearance_accent_color),
                             items = accentColorLabels,
                             selectedIndex = appearance.accentColor.ordinal,
-                            backdrop = null,
+                            backdrop = currentNekoGlassOverlayBackdrop(),
                             onSelectedIndexChange = { index ->
                                 accentColors.getOrNull(index)?.let { accent ->
                                     onUpdate { it.copy(accentColor = accent) }
@@ -308,14 +309,6 @@ fun AppearanceSettingsScreen(
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
-                SwitchPreference(
-                    title = stringResource(R.string.st_appearance_progressive_blur),
-                    checked = useProgressiveBlur,
-                    enabled = blurSupported,
-                    onCheckedChange = { enabled ->
-                        onUpdate { it.copy(progressiveBlurEnabled = enabled) }
-                    },
-                )
                 ArrowPreference(
                     title = stringResource(R.string.st_appearance_ui_scale),
                     endActions = {
@@ -349,6 +342,14 @@ fun AppearanceSettingsScreen(
                         showDensityDialog = true
                     },
                     holdDownState = showDensityDialog,
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.st_appearance_progressive_blur),
+                    checked = useProgressiveBlur,
+                    enabled = blurSupported,
+                    onCheckedChange = { enabled ->
+                        onUpdate { it.copy(progressiveBlurEnabled = enabled) }
+                    },
                 )
             }
         }

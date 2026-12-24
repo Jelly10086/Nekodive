@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.sp
 import io.bk.nekodive.R
 import io.bk.nekodive.data.ConversationRecord
 import io.bk.nekodive.ui.kit.icons.NekoIcons
-import io.bk.nekodive.ui.kit.theme.LocalResolvedDarkMode
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
@@ -78,7 +77,6 @@ fun ConversationSidebar(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MiuixTheme.colorScheme
-    val isDark = LocalResolvedDarkMode.current
     val searchState = rememberTextFieldState("")
     val searchQuery = searchState.text.toString()
     var showArchived by remember { mutableStateOf(false) }
@@ -95,8 +93,8 @@ fun ConversationSidebar(
             }
     }
 
-    val panelBg = if (isDark) Color(0xFF141418) else Color(0xFFF6F6F8)
-    val searchBg = if (isDark) Color(0xFF222228) else Color.White
+    val panelBg = scheme.surface
+    val searchBg = scheme.surfaceContainer
 
     Column(
         modifier = modifier
@@ -239,7 +237,7 @@ fun ConversationSidebar(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (isDark) Color(0xFF23232A) else Color(0xFFECECEF)),
+                            .background(scheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -378,12 +376,7 @@ private fun ConversationRow(
     onOpenMenu: (GlassPopupAnchor) -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
-    val isDark = LocalResolvedDarkMode.current
-    val rowBg = when {
-        selected && isDark -> Color(0xFF282830)
-        selected -> Color.White
-        else -> Color.Transparent
-    }
+    val rowBg = if (selected) scheme.surfaceContainer else Color.Transparent
     val timeLabel = remember(record.updatedAt) { formatSidebarTime(record.updatedAt) }
     val menuAnchor = rememberGlassPopupAnchor()
 

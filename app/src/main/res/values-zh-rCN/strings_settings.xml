@@ -30,15 +30,14 @@
     <!-- Settings root -->
     <string name="st_title_settings">设置</string>
     <string name="st_group_general">通用</string>
-    <string name="st_language_title">语言</string>
-    <string name="st_keep_screen_on_title">运行期间保持屏幕常亮</string>
-    <string name="st_item_appearance">外观</string>
     <string name="st_item_model_providers">模型提供商</string>
-    <string name="st_group_runtime">运行</string>
     <string name="st_item_permissions_engine">权限与引擎</string>
     <string name="st_item_overlay_voice">悬浮窗与语音</string>
+    <string name="st_item_appearance">外观</string>
+    <string name="st_language_title">语言</string>
+    <string name="st_keep_screen_on_title">运行期间保持屏幕常亮</string>
+    <string name="st_group_advanced">高级</string>
     <string name="st_item_logs">日志</string>
-    <string name="st_group_extensions">扩展</string>
     <string name="st_item_mcp_server">MCP 服务</string>
     <string name="st_group_other">其他</string>
     <string name="st_item_about">关于</string>

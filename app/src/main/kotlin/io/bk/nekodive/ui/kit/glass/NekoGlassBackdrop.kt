@@ -6,13 +6,17 @@ package io.bk.nekodive.ui.kit.glass
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,6 +26,7 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -40,12 +45,17 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 
 val LocalNekoGlassBackdrop = compositionLocalOf<Backdrop?> { null }
 
+@Composable
+fun currentNekoGlassOverlayBackdrop(fallback: Backdrop? = null): Backdrop? =
+    LocalNekoGlassBackdrop.current ?: fallback
+
 /**
  * On-demand backdrop proxy that attaches `layerBackdrop` capture only while an
- * overlay (popup, dialog, or bottom sheet) is actively sampling it.
+ * overlay (popup, dialog, or bottom sheet) is actively open or sampling it.
  */
 @Stable
 class DemandNekoBackdrop(
@@ -64,6 +74,12 @@ class DemandNekoBackdrop(
     var isActive by mutableStateOf(false)
         private set
 
+    var retainCount by mutableIntStateOf(0)
+        private set
+
+    val isRetained: Boolean
+        get() = retainCount > 0
+
     override val isCoordinatesDependent: Boolean
         get() = delegate.isCoordinatesDependent
 
@@ -73,18 +89,26 @@ class DemandNekoBackdrop(
     override val offsetResidualY: Float
         get() = delegate.offsetResidualY
 
+    fun retain() {
+        retainCount += 1
+    }
+
+    fun release() {
+        retainCount = (retainCount - 1).coerceAtLeast(0)
+    }
+
     fun setDelegateAttached(attached: Boolean) {
         delegateAttached = attached
     }
 
     fun refreshIdleState(nowNanos: Long = System.nanoTime()) {
-        if (isActive && nowNanos - lastSampledNanos > IDLE_TIMEOUT_NANOS) {
+        if (isActive && !isRetained && nowNanos - lastSampledNanos > IDLE_TIMEOUT_NANOS) {
             isActive = false
         }
     }
 
-    fun captureModifier(): Modifier {
-        val active = isActive && isRuntimeShaderSupported()
+    fun captureModifier(forceActive: Boolean = false): Modifier {
+        val active = (forceActive || isRetained || isActive) && isRuntimeShaderSupported()
         setDelegateAttached(active)
         return if (active) Modifier.layerBackdrop(delegate) else Modifier
     }
@@ -120,17 +144,53 @@ class DemandNekoBackdrop(
 @Composable
 fun rememberDemandNekoBackdrop(
     containerColor: Color = MiuixTheme.colorScheme.surface,
+    forceActive: Boolean = false,
 ): DemandNekoBackdrop {
     val delegate = rememberLayerBackdrop(backgroundColor = containerColor)
     val demand = remember(delegate) { DemandNekoBackdrop(delegate, containerColor) }
-    demand.fallbackColor = containerColor
-    LaunchedEffect(demand, demand.isActive) {
+    val keepActive = forceActive || demand.isRetained
+    val active = (keepActive || demand.isActive) && isRuntimeShaderSupported()
+    SideEffect {
+        demand.fallbackColor = containerColor
+        demand.setDelegateAttached(active)
+    }
+    LaunchedEffect(demand, demand.isActive, keepActive) {
+        if (!demand.isActive || keepActive) return@LaunchedEffect
         while (demand.isActive) {
             delay(180L)
             demand.refreshIdleState()
         }
     }
     return demand
+}
+
+/**
+ * Popup host wrapper that keeps the active [DemandNekoBackdrop] attached while any
+ * Miuix popup, dropdown, or dialog is visible so stationary overlays keep live blur.
+ */
+@Composable
+fun NekoGlassPopupHost(
+    backdrop: Backdrop? = LocalNekoGlassBackdrop.current,
+    onActiveChanged: ((Boolean) -> Unit)? = null,
+) {
+    var hasActivePopup by remember { mutableStateOf(false) }
+    val demand = backdrop as? DemandNekoBackdrop
+    DisposableEffect(demand, hasActivePopup) {
+        onActiveChanged?.invoke(hasActivePopup)
+        if (hasActivePopup && demand != null) {
+            demand.retain()
+            onDispose { demand.release() }
+        } else {
+            onDispose {}
+        }
+    }
+    Box(
+        modifier = Modifier.onSizeChanged { size ->
+            hasActivePopup = size.width > 0 && size.height > 0
+        },
+    ) {
+        MiuixPopupHost()
+    }
 }
 
 @Composable

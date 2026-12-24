@@ -25,7 +25,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.bk.nekodive.ui.kit.glass.NekoGlassPopupHost
 import io.bk.nekodive.ui.kit.glass.captureNekoGlassBackdrop
+import io.bk.nekodive.ui.kit.glass.currentNekoGlassOverlayBackdrop
 import io.bk.nekodive.ui.kit.glass.rememberDemandNekoBackdrop
 import io.bk.nekodive.ui.kit.glass.rememberNekoGlassBackdrop
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -34,7 +36,6 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -44,7 +45,7 @@ fun NekoScaffoldPage(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
-    topBarBottomContent: @Composable (Backdrop?) -> Unit = {},
+    topBarBottomContent: @Composable (Backdrop, Boolean) -> Unit = { _, _ -> },
     overlay: @Composable BoxScope.(Backdrop) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     scrollBehavior: ScrollBehavior = MiuixScrollBehavior(),
@@ -55,6 +56,7 @@ fun NekoScaffoldPage(
     val surfaceColor = MiuixTheme.colorScheme.surface
     val pageBackdrop = rememberNekoGlassBackdrop(surfaceColor)
     val sceneBackdrop = rememberDemandNekoBackdrop(surfaceColor)
+    val overlayBackdrop = currentNekoGlassOverlayBackdrop(sceneBackdrop) ?: sceneBackdrop
     val isContentScrolled by remember(listState) {
         derivedStateOf { listState.canScrollBackward }
     }
@@ -78,7 +80,7 @@ fun NekoScaffoldPage(
                 .fillMaxSize()
                 .then(sceneBackdrop.captureModifier()),
             containerColor = surfaceColor,
-            popupHost = { MiuixPopupHost() },
+            popupHost = { NekoGlassPopupHost() },
             topBar = {
                 NekoAdaptiveTopAppBar(
                     title = if (useLeadingTitle) "" else title,
@@ -101,7 +103,7 @@ fun NekoScaffoldPage(
                         }
                     },
                     actions = actions,
-                    bottomContent = { topBarBottomContent(pageBackdrop) },
+                    bottomContent = { topBarBottomContent(pageBackdrop, isTopBarGlassActive) },
                 )
             },
         ) { innerPadding ->
@@ -131,6 +133,6 @@ fun NekoScaffoldPage(
                 }
             }
         }
-        overlay(sceneBackdrop)
+        overlay(overlayBackdrop)
     }
 }

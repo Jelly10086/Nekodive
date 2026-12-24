@@ -184,14 +184,7 @@ object NekoColorTokens {
 
     fun toMiuixColors(mode: NekoThemeMode, systemDark: Boolean = true): Colors = when (mode) {
         NekoThemeMode.Light -> lightColorScheme()
-        NekoThemeMode.Dark -> darkColorScheme(
-            surface = Dark.canvas,
-            background = Dark.surface,
-            surfaceVariant = Dark.surface,
-            surfaceContainer = Dark.surface,
-            surfaceContainerHigh = Dark.elevated,
-            surfaceContainerHighest = Dark.soft,
-        )
+        NekoThemeMode.Dark -> darkColorScheme()
         NekoThemeMode.Oscurange -> darkColorScheme(
             primary = Oscurange.primarySolid,
             onPrimary = Oscurange.primaryInk,

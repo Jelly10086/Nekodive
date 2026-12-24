@@ -264,6 +264,25 @@ object NekoIcons {
         )
     }
 
+    val MagicWand: ImageVector by lazy {
+        buildIcon("magic-wand", 24.0f, 24.0f,
+            PathSpec("M11.55 9.55A2.05 2.05 0 1 1 14.45 12.45L6.25 20.65L3.35 17.75Z", fill = false, strokeWidth = 1.9f, roundStroke = true),
+            PathSpec("M11.55 9.55A2.05 2.05 0 1 1 14.45 12.45L13.67 13.23L10.77 10.33Z", fill = true, strokeWidth = 1.9f, roundStroke = true),
+            PathSpec("M13 4.3L13 2", fill = false, strokeWidth = 1.9f, roundStroke = true),
+            PathSpec("M19.7 11L22 11", fill = false, strokeWidth = 1.9f, roundStroke = true),
+            PathSpec("M8.26 6.26L6.64 4.64", fill = false, strokeWidth = 1.9f, roundStroke = true),
+            PathSpec("M17.74 6.26L19.36 4.64", fill = false, strokeWidth = 1.9f, roundStroke = true),
+            PathSpec("M17.74 15.74L19.36 17.36", fill = false, strokeWidth = 1.9f, roundStroke = true),
+        )
+    }
+
+    val Brightness: ImageVector by lazy {
+        buildIcon("brightness", 24.0f, 24.0f,
+            PathSpec("M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", fill = false, strokeWidth = 2f, roundStroke = true),
+            PathSpec("M6 6h3.5l2.5 -2.5l2.5 2.5h3.5v3.5l2.5 2.5l-2.5 2.5v3.5h-3.5l-2.5 2.5l-2.5 -2.5h-3.5v-3.5l-2.5 -2.5l2.5 -2.5z", fill = false, strokeWidth = 2f, roundStroke = true),
+        )
+    }
+
     val Monitor: ImageVector get() = Screen
     val Refresh: ImageVector get() = RotateCcw
     val Settings: ImageVector get() = SlidersHorizontal

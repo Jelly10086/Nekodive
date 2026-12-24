@@ -29,6 +29,7 @@ import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.data.VoiceEngineMode
 import io.bk.nekodive.overlay.OverlayStateBus
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
+import io.bk.nekodive.ui.kit.glass.currentNekoGlassOverlayBackdrop
 import io.bk.nekodive.ui.kit.layout.NekoScaffoldPage
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -154,16 +155,25 @@ fun OverlayVoiceSettingsScreen(
             }
         },
     ) {
-        item(key = "preview_card") {
+        item(key = "policy_card") {
+            SmallTitle(text = stringResource(R.string.st_ov_group_policy))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
-                ArrowPreference(
-                    title = stringResource(R.string.st_ov_preview_title),
-                    summary = stringResource(R.string.st_ov_preview_summary),
-                    onClick = onStartPreviewExecution,
+                GlassDropdownPreference(
+                    title = stringResource(R.string.st_ov_confirmation_policy),
+                    items = confirmationLabels,
+                    selectedIndex = settings.engine.confirmationMode.ordinal,
+                    backdrop = currentNekoGlassOverlayBackdrop(),
+                    onSelectedIndexChange = { index ->
+                        ConfirmationMode.entries.getOrNull(index)?.let { mode ->
+                            settingsRepository.updateEngine {
+                                it.copy(confirmationMode = mode)
+                            }
+                        }
+                    },
                 )
             }
         }
@@ -181,6 +191,16 @@ fun OverlayVoiceSettingsScreen(
                     onCheckedChange = onToggleOverlayCapsule,
                 )
                 SwitchPreference(
+                    title = stringResource(R.string.st_ov_reply_subtitles),
+                    checked = voice.replyWindowEnabled,
+                    onCheckedChange = { enabled ->
+                        settingsRepository.updateOverlayVoice {
+                            it.copy(replyWindowEnabled = enabled)
+                        }
+                        OverlayStateBus.setReplyWindowEnabled(enabled)
+                    },
+                )
+                SwitchPreference(
                     title = stringResource(R.string.st_ov_cursor_glow),
                     checked = voice.orangeGlowEnabled,
                     onCheckedChange = { enabled ->
@@ -190,15 +210,10 @@ fun OverlayVoiceSettingsScreen(
                         OverlayStateBus.setOrangeGlow(enabled)
                     },
                 )
-                SwitchPreference(
-                    title = stringResource(R.string.st_ov_reply_subtitles),
-                    checked = voice.replyWindowEnabled,
-                    onCheckedChange = { enabled ->
-                        settingsRepository.updateOverlayVoice {
-                            it.copy(replyWindowEnabled = enabled)
-                        }
-                        OverlayStateBus.setReplyWindowEnabled(enabled)
-                    },
+                ArrowPreference(
+                    title = stringResource(R.string.st_ov_preview_title),
+                    summary = stringResource(R.string.st_ov_preview_summary),
+                    onClick = onStartPreviewExecution,
                 )
                 ArrowPreference(
                     title = stringResource(R.string.st_ov_reset_capsule_pos),
@@ -223,32 +238,12 @@ fun OverlayVoiceSettingsScreen(
                     title = stringResource(R.string.st_ov_voice_engine),
                     items = voiceEngineLabels,
                     selectedIndex = voice.voiceEngineMode.ordinal,
-                    backdrop = null,
+                    backdrop = currentNekoGlassOverlayBackdrop(),
                     onSelectedIndexChange = { index ->
                         VoiceEngineMode.entries.getOrNull(index)?.let { mode ->
                             settingsRepository.updateOverlayVoice {
                                 it.copy(voiceEngineMode = mode)
                             }
-                        }
-                    },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.st_ov_auto_stop_silence),
-                    summary = stringResource(R.string.st_ov_auto_stop_silence_summary),
-                    checked = voice.voiceAutoStopOnSilence,
-                    onCheckedChange = { enabled ->
-                        settingsRepository.updateOverlayVoice {
-                            it.copy(voiceAutoStopOnSilence = enabled)
-                        }
-                    },
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.st_ov_audio_ducking),
-                    summary = stringResource(R.string.st_ov_audio_ducking_summary),
-                    checked = voice.audioDuckingEnabled,
-                    onCheckedChange = { enabled ->
-                        settingsRepository.updateOverlayVoice {
-                            it.copy(audioDuckingEnabled = enabled)
                         }
                     },
                 )
@@ -276,26 +271,23 @@ fun OverlayVoiceSettingsScreen(
                         onClick = { openFieldDialog(VoiceFieldDialog.Language, voice.voiceLanguage) },
                     )
                 }
-            }
-        }
-
-        item(key = "policy_card") {
-            SmallTitle(text = stringResource(R.string.st_ov_group_policy))
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                GlassDropdownPreference(
-                    title = stringResource(R.string.st_ov_confirmation_policy),
-                    items = confirmationLabels,
-                    selectedIndex = settings.engine.confirmationMode.ordinal,
-                    backdrop = null,
-                    onSelectedIndexChange = { index ->
-                        ConfirmationMode.entries.getOrNull(index)?.let { mode ->
-                            settingsRepository.updateEngine {
-                                it.copy(confirmationMode = mode)
-                            }
+                SwitchPreference(
+                    title = stringResource(R.string.st_ov_auto_stop_silence),
+                    summary = stringResource(R.string.st_ov_auto_stop_silence_summary),
+                    checked = voice.voiceAutoStopOnSilence,
+                    onCheckedChange = { enabled ->
+                        settingsRepository.updateOverlayVoice {
+                            it.copy(voiceAutoStopOnSilence = enabled)
+                        }
+                    },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.st_ov_audio_ducking),
+                    summary = stringResource(R.string.st_ov_audio_ducking_summary),
+                    checked = voice.audioDuckingEnabled,
+                    onCheckedChange = { enabled ->
+                        settingsRepository.updateOverlayVoice {
+                            it.copy(audioDuckingEnabled = enabled)
                         }
                     },
                 )

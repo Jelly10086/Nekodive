@@ -106,6 +106,8 @@ import io.bk.nekodive.data.ReleaseInfo
 import io.bk.nekodive.data.UpdateCheckResult
 import io.bk.nekodive.ui.kit.glass.LocalNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
+import io.bk.nekodive.ui.kit.glass.captureNekoGlassBackdrop
+import io.bk.nekodive.ui.kit.glass.rememberNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.icons.NekoIcons
 import io.bk.nekodive.ui.kit.layout.LocalShowTopBarBackButton
 import io.bk.nekodive.ui.kit.layout.WidePageContent
@@ -116,6 +118,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -396,201 +399,208 @@ private fun AboutMainContent(
         val ambientFade = (1f - scrollProgress).coerceIn(0f, 1f)
         val topBarScrimAlpha = ((scrollProgress - 0.50f) / 0.25f).coerceIn(0f, 1f)
         val topBarTitleAlpha = ((scrollProgress - 0.64f) / 0.24f).coerceIn(0f, 1f)
+        val aboutBackdrop = rememberNekoGlassBackdrop(surfaceColor)
 
-        AboutAmbientBackground(
-            state = ambientState,
-            surfaceColor = surfaceColor,
-            containerSize = containerSize,
-            heroHeightPx = shaderBoundHeightPx,
-            fadeAlpha = ambientFade,
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .captureNekoGlassBackdrop(aboutBackdrop),
+        ) {
+            AboutAmbientBackground(
+                state = ambientState,
+                surfaceColor = surfaceColor,
+                containerSize = containerSize,
+                heroHeightPx = shaderBoundHeightPx,
+                fadeAlpha = ambientFade,
+            )
 
-        AboutHeroHeader(
-            heroHeight = heroHeight,
-            heroHeightPx = shaderBoundHeightPx,
-            containerSize = containerSize,
-            containerRootPos = containerRootPos,
-            versionLine = versionLine,
-            scrollProgress = scrollProgress,
-            ambientState = ambientState,
-            primaryTextColor = scheme.onSurface,
-            secondaryTextColor = scheme.onSurface.copy(alpha = if (isDark) 0.62f else 0.56f),
-        )
+            AboutHeroHeader(
+                heroHeight = heroHeight,
+                heroHeightPx = shaderBoundHeightPx,
+                containerSize = containerSize,
+                containerRootPos = containerRootPos,
+                versionLine = versionLine,
+                scrollProgress = scrollProgress,
+                ambientState = ambientState,
+                primaryTextColor = scheme.onSurface,
+                secondaryTextColor = scheme.onSurface.copy(alpha = if (isDark) 0.62f else 0.56f),
+            )
 
-        WidePageContent { sidePadding ->
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .scrollEndHaptic()
-                    .overScrollVertical(),
-                contentPadding = PaddingValues(
-                    start = sidePadding,
-                    end = sidePadding,
-                ),
-            ) {
-                item(key = "hero_spacer") {
-                    Spacer(modifier = Modifier.height(heroHeight))
-                }
+            WidePageContent { sidePadding ->
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(),
+                    contentPadding = PaddingValues(
+                        start = sidePadding,
+                        end = sidePadding,
+                    ),
+                ) {
+                    item(key = "hero_spacer") {
+                        Spacer(modifier = Modifier.height(heroHeight))
+                    }
 
-                item(key = "build_info_card") {
-                    AboutGlassCard(
-                        cardColor = cardColor,
-                        borderColor = cardBorderColor,
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp)
-                            .combinedClickable(
-                                onClick = {},
-                                onLongClick = { onCopyBuildInfo(buildInfoCopyText) },
-                            ),
-                    ) {
-                        Column(
+                    item(key = "build_info_card") {
+                        AboutGlassCard(
+                            cardColor = cardColor,
+                            borderColor = cardBorderColor,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 18.dp),
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp)
+                                .combinedClickable(
+                                    onClick = {},
+                                    onLongClick = { onCopyBuildInfo(buildInfoCopyText) },
+                                ),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 18.dp),
                             ) {
-                                Text(
-                                    text = "Nekodive",
-                                    color = scheme.onSurface,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = (-0.3).sp,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Text(
+                                        text = "Nekodive",
+                                        color = scheme.onSurface,
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = (-0.3).sp,
+                                    )
+                                    Text(
+                                        text = versionBadge,
+                                        color = scheme.primary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(scheme.primary.copy(alpha = if (isDark) 0.18f else 0.12f))
+                                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(14.dp))
+                                StackedInfoField(
+                                    value = BuildConfig.BUILD_TYPE,
+                                    label = stringResource(R.string.st_about_build_type),
+                                    valueColor = scheme.onSurface,
+                                    labelColor = scheme.onSurfaceVariantSummary,
                                 )
-                                Text(
-                                    text = versionBadge,
-                                    color = scheme.primary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(scheme.primary.copy(alpha = if (isDark) 0.18f else 0.12f))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                Spacer(modifier = Modifier.height(12.dp))
+                                StackedInfoField(
+                                    value = BuildConfig.APPLICATION_ID,
+                                    label = stringResource(R.string.st_about_package_name),
+                                    valueColor = scheme.onSurface,
+                                    labelColor = scheme.onSurfaceVariantSummary,
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                StackedInfoField(
+                                    value = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                                    label = stringResource(R.string.st_about_android_version),
+                                    valueColor = scheme.onSurface,
+                                    labelColor = scheme.onSurfaceVariantSummary,
                                 )
                             }
-                            Spacer(modifier = Modifier.height(14.dp))
-                            StackedInfoField(
-                                value = BuildConfig.BUILD_TYPE,
-                                label = stringResource(R.string.st_about_build_type),
-                                valueColor = scheme.onSurface,
-                                labelColor = scheme.onSurfaceVariantSummary,
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            StackedInfoField(
-                                value = BuildConfig.APPLICATION_ID,
-                                label = stringResource(R.string.st_about_package_name),
-                                valueColor = scheme.onSurface,
-                                labelColor = scheme.onSurfaceVariantSummary,
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            StackedInfoField(
-                                value = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-                                label = stringResource(R.string.st_about_android_version),
-                                valueColor = scheme.onSurface,
-                                labelColor = scheme.onSurfaceVariantSummary,
+                        }
+                    }
+
+                    item(key = "author_header") {
+                        Text(
+                            text = stringResource(R.string.st_about_developer),
+                            color = scheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(start = 28.dp, top = 4.dp, bottom = 8.dp),
+                        )
+                    }
+
+                    item(key = "author_card") {
+                        AboutGlassCard(
+                            cardColor = cardColor,
+                            borderColor = cardBorderColor,
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 14.dp),
+                        ) {
+                            ProfileLinkRow(
+                                title = "Jelly10086",
+                                subtitle = "@Jelly10086",
+                                avatarBitmap = authorAvatar,
+                                monogram = "J",
+                                monogramBg = if (isDark) Color(0xFF334785) else Color(0xFFDDE7FF),
+                                monogramTint = if (isDark) Color(0xFFDAE4FF) else Color(0xFF28489C),
+                                titleColor = scheme.onSurface,
+                                subtitleColor = scheme.onSurfaceVariantSummary,
+                                chevronColor = scheme.onSurfaceVariantSummary,
+                                onClick = { onOpenUrl("https://github.com/Jelly10086") },
                             )
                         }
                     }
-                }
 
-                item(key = "author_header") {
-                    Text(
-                        text = stringResource(R.string.st_about_developer),
-                        color = scheme.onSurfaceVariantSummary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(start = 28.dp, top = 4.dp, bottom = 8.dp),
-                    )
-                }
-
-                item(key = "author_card") {
-                    AboutGlassCard(
-                        cardColor = cardColor,
-                        borderColor = cardBorderColor,
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 14.dp),
-                    ) {
-                        ProfileLinkRow(
-                            title = "Jelly10086",
-                            subtitle = "@Jelly10086",
-                            avatarBitmap = authorAvatar,
-                            monogram = "J",
-                            monogramBg = if (isDark) Color(0xFF334785) else Color(0xFFDDE7FF),
-                            monogramTint = if (isDark) Color(0xFFDAE4FF) else Color(0xFF28489C),
-                            titleColor = scheme.onSurface,
-                            subtitleColor = scheme.onSurfaceVariantSummary,
-                            chevronColor = scheme.onSurfaceVariantSummary,
-                            onClick = { onOpenUrl("https://github.com/Jelly10086") },
+                    item(key = "other_header") {
+                        Text(
+                            text = stringResource(R.string.st_about_other),
+                            color = scheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(start = 28.dp, bottom = 8.dp),
                         )
                     }
-                }
 
-                item(key = "other_header") {
-                    Text(
-                        text = stringResource(R.string.st_about_other),
-                        color = scheme.onSurfaceVariantSummary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(start = 28.dp, bottom = 8.dp),
-                    )
-                }
+                    item(key = "other_card") {
+                        AboutGlassCard(
+                            cardColor = cardColor,
+                            borderColor = cardBorderColor,
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 20.dp),
+                        ) {
+                            LinkActionRow(
+                                title = stringResource(R.string.st_about_check_updates),
+                                summary = if (isCheckingUpdate) stringResource(R.string.st_about_checking_updates) else null,
+                                titleColor = scheme.onSurface,
+                                summaryColor = scheme.onSurfaceVariantSummary,
+                                enabled = !isCheckingUpdate,
+                                onClick = onCheckForUpdates,
+                            )
+                            LinkActionRow(
+                                title = stringResource(R.string.st_about_repository),
+                                summary = stringResource(R.string.st_about_repository_summary),
+                                titleColor = scheme.onSurface,
+                                summaryColor = scheme.onSurfaceVariantSummary,
+                                onClick = { onOpenUrl("https://github.com/Jelly10086/Nekodive") },
+                            )
+                            LinkActionRow(
+                                title = stringResource(R.string.st_about_releases),
+                                summary = null,
+                                titleColor = scheme.onSurface,
+                                summaryColor = scheme.onSurfaceVariantSummary,
+                                onClick = { onOpenUrl("https://github.com/Jelly10086/Nekodive/releases") },
+                            )
+                            LinkActionRow(
+                                title = stringResource(R.string.st_about_acknowledgements),
+                                summary = null,
+                                titleColor = scheme.onSurface,
+                                summaryColor = scheme.onSurfaceVariantSummary,
+                                onClick = onOpenCredits,
+                            )
+                        }
+                    }
 
-                item(key = "other_card") {
-                    AboutGlassCard(
-                        cardColor = cardColor,
-                        borderColor = cardBorderColor,
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 20.dp),
-                    ) {
-                        LinkActionRow(
-                            title = stringResource(R.string.st_about_repository),
-                            summary = stringResource(R.string.st_about_repository_summary),
-                            titleColor = scheme.onSurface,
-                            summaryColor = scheme.onSurfaceVariantSummary,
-                            onClick = { onOpenUrl("https://github.com/Jelly10086/Nekodive") },
-                        )
-                        LinkActionRow(
-                            title = stringResource(R.string.st_about_check_updates),
-                            summary = if (isCheckingUpdate) stringResource(R.string.st_about_checking_updates) else null,
-                            titleColor = scheme.onSurface,
-                            summaryColor = scheme.onSurfaceVariantSummary,
-                            enabled = !isCheckingUpdate,
-                            onClick = onCheckForUpdates,
-                        )
-                        LinkActionRow(
-                            title = stringResource(R.string.st_about_releases),
-                            summary = null,
-                            titleColor = scheme.onSurface,
-                            summaryColor = scheme.onSurfaceVariantSummary,
-                            onClick = { onOpenUrl("https://github.com/Jelly10086/Nekodive/releases") },
-                        )
-                        LinkActionRow(
-                            title = stringResource(R.string.st_about_acknowledgements),
-                            summary = null,
-                            titleColor = scheme.onSurface,
-                            summaryColor = scheme.onSurfaceVariantSummary,
-                            onClick = onOpenCredits,
+                    item(key = "copyright_footer") {
+                        Text(
+                            text = "Copyright (C) 2026 Jelly10086",
+                            color = scheme.onSurfaceVariantSummary,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 28.dp)
+                                .navigationBarsPadding(),
                         )
                     }
-                }
-
-                item(key = "copyright_footer") {
-                    Text(
-                        text = "Copyright (C) 2026 Jelly10086",
-                        color = scheme.onSurfaceVariantSummary,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp, bottom = 28.dp)
-                            .navigationBarsPadding(),
-                    )
                 }
             }
         }
@@ -600,6 +610,7 @@ private fun AboutMainContent(
             surfaceColor = surfaceColor,
             scrimAlpha = topBarScrimAlpha,
             titleAlpha = topBarTitleAlpha,
+            backdrop = aboutBackdrop,
             onBack = if (LocalShowTopBarBackButton.current) onBack else null,
         )
     }
@@ -623,62 +634,70 @@ private fun AboutCreditsSubPage(
         if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.04f)
     }
 
+    val aboutBackdrop = rememberNekoGlassBackdrop(surfaceColor)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(surfaceColor)
             .onGloballyPositioned { containerSize = it.size },
     ) {
-        AboutAmbientBackground(
-            state = ambientState,
-            surfaceColor = surfaceColor,
-            containerSize = containerSize,
-            heroHeightPx = 360f,
-            fadeAlpha = 0.45f,
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .captureNekoGlassBackdrop(aboutBackdrop),
+        ) {
+            AboutAmbientBackground(
+                state = ambientState,
+                surfaceColor = surfaceColor,
+                containerSize = containerSize,
+                heroHeightPx = 360f,
+                fadeAlpha = 0.45f,
+            )
 
-        WidePageContent { sidePadding ->
-            val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .scrollEndHaptic()
-                    .overScrollVertical(),
-                contentPadding = PaddingValues(
-                    start = sidePadding,
-                    top = statusBarTop + 64.dp,
-                    end = sidePadding,
-                    bottom = navBarBottom + 28.dp,
-                ),
-            ) {
-                item(key = "credits_intro") {
-                    Text(
-                        text = stringResource(R.string.st_about_credits_intro),
-                        color = scheme.onSurfaceVariantSummary,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        modifier = Modifier
-                            .padding(horizontal = 24.dp)
-                            .padding(bottom = 14.dp),
-                    )
-                }
+            WidePageContent { sidePadding ->
+                val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(),
+                    contentPadding = PaddingValues(
+                        start = sidePadding,
+                        top = statusBarTop + 64.dp,
+                        end = sidePadding,
+                        bottom = navBarBottom + 28.dp,
+                    ),
+                ) {
+                    item(key = "credits_intro") {
+                        Text(
+                            text = stringResource(R.string.st_about_credits_intro),
+                            color = scheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            modifier = Modifier
+                                .padding(horizontal = 24.dp)
+                                .padding(bottom = 14.dp),
+                        )
+                    }
 
-                item(key = "credits_list_card") {
-                    AboutGlassCard(
-                        cardColor = cardColor,
-                        borderColor = cardBorderColor,
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    ) {
-                        OpenSourceCredits.forEach { credit ->
-                            LinkActionRow(
-                                title = credit.name,
-                                summary = credit.detail,
-                                titleColor = scheme.onSurface,
-                                summaryColor = scheme.onSurfaceVariantSummary,
-                                onClick = { onOpenUrl(credit.url) },
-                            )
+                    item(key = "credits_list_card") {
+                        AboutGlassCard(
+                            cardColor = cardColor,
+                            borderColor = cardBorderColor,
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        ) {
+                            OpenSourceCredits.forEach { credit ->
+                                LinkActionRow(
+                                    title = credit.name,
+                                    summary = credit.detail,
+                                    titleColor = scheme.onSurface,
+                                    summaryColor = scheme.onSurfaceVariantSummary,
+                                    onClick = { onOpenUrl(credit.url) },
+                                )
+                            }
                         }
                     }
                 }
@@ -690,6 +709,7 @@ private fun AboutCreditsSubPage(
             surfaceColor = surfaceColor,
             scrimAlpha = if (listState.canScrollBackward) 0.96f else 0f,
             titleAlpha = 1f,
+            backdrop = aboutBackdrop,
             onBack = onBack,
         )
     }
@@ -898,6 +918,7 @@ private fun AboutFloatingTopBar(
     surfaceColor: Color,
     scrimAlpha: Float,
     titleAlpha: Float,
+    backdrop: Backdrop? = null,
     onBack: (() -> Unit)?,
 ) {
     val isDark = LocalResolvedDarkMode.current
@@ -923,6 +944,7 @@ private fun AboutFloatingTopBar(
             if (onBack != null) {
                 GlassIconButton(
                     onClick = onBack,
+                    backdrop = backdrop,
                     modifier = Modifier.align(Alignment.CenterStart),
                 ) {
                     Icon(

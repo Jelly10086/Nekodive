@@ -69,6 +69,7 @@ import io.bk.nekodive.overlay.AgentOverlayService
 import io.bk.nekodive.overlay.OverlayStateBus
 import io.bk.nekodive.ui.kit.glass.LocalNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
+import io.bk.nekodive.ui.kit.glass.NekoGlassPopupHost
 import io.bk.nekodive.ui.kit.glass.rememberDemandNekoBackdrop
 import io.bk.nekodive.ui.kit.glass.rememberSymbolVector
 import io.bk.nekodive.ui.kit.layout.ConversationSidebar
@@ -101,7 +102,6 @@ import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 
 private sealed interface TopDestination : NavKey {
     data object Workbench : TopDestination
@@ -221,7 +221,6 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val rootSurface = MiuixTheme.colorScheme.surface
-                val rootBackdrop = rememberDemandNekoBackdrop(rootSurface)
                 val isWide = rememberIsWideScreen()
                 val systemCornerRadius = rememberNavSystemCornerRadius()
                 val backStack = remember { mutableStateListOf<NavKey>(TopDestination.Workbench) }
@@ -231,7 +230,13 @@ class MainActivity : ComponentActivity() {
                 var menuVisible by remember { mutableStateOf(false) }
                 var renameTarget by remember { mutableStateOf<ConversationRecord?>(null) }
                 var deleteTarget by remember { mutableStateOf<ConversationRecord?>(null) }
+                var hasActiveMiuixPopup by remember { mutableStateOf(false) }
                 val renameTextState = rememberTextFieldState("")
+                val hasActiveRootOverlay = hasActiveMiuixPopup || menuVisible || renameTarget != null || deleteTarget != null
+                val rootBackdrop = rememberDemandNekoBackdrop(
+                    containerColor = rootSurface,
+                    forceActive = hasActiveRootOverlay,
+                )
 
                 val currentDestination = (backStack.lastOrNull() as? TopDestination) ?: TopDestination.Workbench
 
@@ -304,13 +309,18 @@ class MainActivity : ComponentActivity() {
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
                         containerColor = rootSurface,
-                        popupHost = { MiuixPopupHost() },
+                        popupHost = {
+                            NekoGlassPopupHost(
+                                backdrop = rootBackdrop,
+                                onActiveChanged = { hasActiveMiuixPopup = it },
+                            )
+                        },
                     ) { _ ->
                         Box(modifier = Modifier.fillMaxSize()) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .then(rootBackdrop.captureModifier()),
+                                    .then(rootBackdrop.captureModifier(forceActive = hasActiveRootOverlay)),
                             ) {
                                 val subSwipe = if (isWide) {
                                     NavSwipeDirection.None

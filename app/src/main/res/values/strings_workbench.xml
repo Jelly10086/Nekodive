@@ -103,6 +103,10 @@
     <string name="wb_compacting_banner">Compacting context…</string>
     <string name="wb_compaction_dismiss">Dismiss notice</string>
 
+    <!-- Slash commands -->
+    <string name="wb_slash_compact_description">Compact conversation context</string>
+    <string name="wb_slash_compact_arg_hint">[focus]</string>
+
     <!-- Model & thinking popover -->
     <string name="wb_model_fast_mode">Fast mode</string>
     <string name="wb_speed_standard">Standard</string>

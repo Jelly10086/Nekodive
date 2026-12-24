@@ -4,9 +4,12 @@
 package io.bk.nekodive.ui.screens.workbench
 
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,11 +37,14 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -90,15 +96,22 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -127,9 +140,11 @@ import io.bk.nekodive.model.auth.ProviderCredentials
 import io.bk.nekodive.overlay.OverlayUiState
 import io.bk.nekodive.ui.kit.components.AgentCapsuleState
 import io.bk.nekodive.ui.kit.components.NekoShimmerText
+import io.bk.nekodive.ui.kit.glass.NekoGlassPopupHost
+import io.bk.nekodive.ui.kit.glass.currentNekoGlassOverlayBackdrop
 import io.bk.nekodive.ui.kit.glass.rememberDemandNekoBackdrop
 import io.bk.nekodive.ui.kit.icons.NekoIcons
-import io.bk.nekodive.ui.kit.layout.NekoTopBarActionButton
+import io.bk.nekodive.ui.kit.theme.LocalAppearanceSettings
 import io.bk.nekodive.ui.kit.theme.LocalResolvedDarkMode
 import io.bk.nekodive.ui.screens.settings.SettingsSubRoute
 import top.yukonga.miuix.kmp.basic.Button
@@ -137,21 +152,23 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import java.util.Locale
@@ -194,7 +211,6 @@ fun WorkbenchScreen(
 ) {
     val scheme = MiuixTheme.colorScheme
     val surfaceColor = scheme.surface
-    val layerBackdrop = rememberDemandNekoBackdrop(surfaceColor)
 
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -366,6 +382,37 @@ fun WorkbenchScreen(
     } else {
         draftText
     }
+    val composerInputState = rememberTextFieldState(draftText)
+    val latestEffectiveFieldValue by rememberUpdatedState(effectiveFieldValue)
+    val latestVoiceActive by rememberUpdatedState(voiceState.isActive)
+    LaunchedEffect(effectiveFieldValue) {
+        if (composerInputState.text.toString() != effectiveFieldValue) {
+            composerInputState.setTextAndPlaceCursorAtEnd(effectiveFieldValue)
+        }
+    }
+    LaunchedEffect(composerInputState) {
+        snapshotFlow { composerInputState.text.toString() }.collect { value ->
+            if (!latestVoiceActive && value != latestEffectiveFieldValue) {
+                draftText = value
+            }
+        }
+    }
+
+    var rootTopLeftInWindow by remember { mutableStateOf(Offset.Zero) }
+    var composerBoundsInWindow by remember { mutableStateOf<Rect?>(null) }
+
+    val slashMatches = if (voiceState.isActive || activePopup != WorkbenchPopup.None) {
+        emptyList()
+    } else {
+        matchSlashCommands(composerInputState.text.toString())
+    }
+    val hasWorkbenchOverlay = activePopup != WorkbenchPopup.None ||
+        showPathDialog ||
+        (slashMatches.isNotEmpty() && composerBoundsInWindow?.let { it.width > 0f } == true)
+    val layerBackdrop = rememberDemandNekoBackdrop(
+        containerColor = surfaceColor,
+        forceActive = hasWorkbenchOverlay,
+    )
 
     fun dispatchPrompt(raw: String) {
         val trimmed = raw.trim()
@@ -373,6 +420,7 @@ fun WorkbenchScreen(
         val includeHint = attachScreenHint
         if (trimmed.isEmpty() && currentAttachments.isEmpty()) return
         draftText = ""
+        composerInputState.setTextAndPlaceCursorAtEnd("")
         attachScreenHint = false
         attachments = emptyList()
         activePopup = WorkbenchPopup.None
@@ -410,13 +458,19 @@ fun WorkbenchScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = surfaceColor,
-        popupHost = { MiuixPopupHost() },
+        popupHost = { NekoGlassPopupHost() },
     ) { _ ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    rootTopLeftInWindow = coords.positionInWindow()
+                },
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(layerBackdrop.captureModifier())
+                    .then(layerBackdrop.captureModifier(forceActive = hasWorkbenchOverlay))
                     .statusBarsPadding()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
@@ -528,9 +582,12 @@ fun WorkbenchScreen(
                         }
 
                         ComposerBlock(
+                            modifier = Modifier.onGloballyPositioned { coords ->
+                                composerBoundsInWindow = coords.boundsInWindow()
+                            },
                             isCompactWidth = isCompactWidth,
                             draftText = effectiveFieldValue,
-                            onDraftChange = { if (!voiceState.isActive) draftText = it },
+                            inputState = composerInputState,
                             attachScreenHint = attachScreenHint,
                             onRemoveScreenHint = { attachScreenHint = false },
                             attachments = attachments,
@@ -612,6 +669,27 @@ fun WorkbenchScreen(
             }
 
             // Anchored popups sit above the backdrop capture layer so live glass blur samples the workbench.
+            var displayedSlashCommands by remember { mutableStateOf<List<SlashCommandSpec>>(emptyList()) }
+            if (slashMatches.isNotEmpty()) {
+                displayedSlashCommands = slashMatches
+            }
+            SlashCommandPopupOverlay(
+                visible = slashMatches.isNotEmpty() &&
+                    composerBoundsInWindow?.let { it.width > 0f } == true,
+                commands = displayedSlashCommands,
+                anchorBoundsInWindow = composerBoundsInWindow,
+                rootTopLeftInWindow = rootTopLeftInWindow,
+                backdrop = layerBackdrop,
+                onSelectCommand = { command ->
+                    val completed = "${command.command} "
+                    composerInputState.edit {
+                        replace(0, length, completed)
+                        placeCursorAtEnd()
+                    }
+                    draftText = completed
+                },
+            )
+
             GlassTransformPopup(
                 show = activePopup == WorkbenchPopup.Plus,
                 onDismissRequest = { activePopup = WorkbenchPopup.None },
@@ -910,7 +988,7 @@ fun WorkbenchScreen(
 
             GlassDialog(
                 show = showPathDialog,
-                backdrop = layerBackdrop,
+                backdrop = currentNekoGlassOverlayBackdrop(layerBackdrop) ?: layerBackdrop,
                 title = stringResource(R.string.wb_attach_enter_path),
                 onDismissRequest = { showPathDialog = false },
             ) {
@@ -1006,19 +1084,30 @@ private fun WorkbenchTopBar(
         }
 
         if (hasSession && !isBusy) {
-            NekoTopBarActionButton(
-                icon = NekoIcons.SquarePen,
-                contentDescription = stringResource(R.string.wb_topbar_new_task),
+            IconButton(
                 onClick = onNewTask,
-            )
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    imageVector = NekoIcons.SquarePen,
+                    contentDescription = stringResource(R.string.wb_topbar_new_task),
+                    tint = scheme.onSurface,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
-        NekoTopBarActionButton(
-            icon = NekoIcons.PictureInPictureTop,
-            contentDescription = stringResource(R.string.wb_topbar_overlay_capsule),
-            tint = if (capsuleVisible) scheme.primary else scheme.onSurface,
+        IconButton(
             onClick = onToggleOverlayCapsule,
-        )
+            modifier = Modifier.size(40.dp),
+        ) {
+            Icon(
+                imageVector = NekoIcons.PictureInPictureTop,
+                contentDescription = stringResource(R.string.wb_topbar_overlay_capsule),
+                tint = if (capsuleVisible) scheme.primary else scheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
@@ -1474,7 +1563,7 @@ private fun CompactionStatusBanner(
 private fun ComposerBlock(
     isCompactWidth: Boolean,
     draftText: String,
-    onDraftChange: (String) -> Unit,
+    inputState: TextFieldState,
     attachScreenHint: Boolean,
     onRemoveScreenHint: () -> Unit,
     attachments: List<ComposerAttachment>,
@@ -1503,14 +1592,21 @@ private fun ComposerBlock(
     onPrimaryActionClick: () -> Unit,
     onDisplayClick: () -> Unit,
     onOpenMcp: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val isListening = voiceState.isListening
     val isVoiceActive = voiceState.isActive
     val scheme = MiuixTheme.colorScheme
     val isDark = LocalResolvedDarkMode.current
-    val composerColor = if (isDark) Color(0xFF242429) else Color.White
-    val composerBorder = if (isDark) Color(0xFF2E2E35) else Color(0xFFE6E6E9)
-    val trayColor = if (isDark) Color(0xFF141418) else Color(0xFFF3F3F5)
+    val monetEnabled = LocalAppearanceSettings.current.monetEnabled
+    val composerColor = scheme.surfaceContainer
+    val composerBorder = scheme.outline.copy(alpha = if (isDark) 0.5f else 0.35f)
+    // Keep light-mode tray gently separated from the #F7F7F7 page surface and #FFFFFF composer.
+    val trayColor = when {
+        isDark -> scheme.surfaceContainerHigh
+        monetEnabled -> lerp(scheme.surface, scheme.secondaryContainer, 0.48f)
+        else -> Color(0xFFF1F1F3)
+    }
     val bottomShadow = remember(isDark) {
         Shadow(
             radius = if (isDark) 10.dp else 8.dp,
@@ -1521,7 +1617,7 @@ private fun ComposerBlock(
         )
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val compactComposer = isCompactWidth || maxWidth < 460.dp
         val trayHorizontalInset = if (compactComposer) 10.dp else 16.dp
         val overlapDp = 16.dp
@@ -1668,21 +1764,6 @@ private fun ComposerBlock(
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                         contentAlignment = Alignment.TopStart,
                     ) {
-                        val inputState = rememberTextFieldState(draftText)
-                        val latestDraftText by rememberUpdatedState(draftText)
-                        val latestOnDraftChange by rememberUpdatedState(onDraftChange)
-                        LaunchedEffect(draftText) {
-                            if (inputState.text.toString() != draftText) {
-                                inputState.setTextAndPlaceCursorAtEnd(draftText)
-                            }
-                        }
-                        LaunchedEffect(inputState) {
-                            snapshotFlow { inputState.text.toString() }.collect { value ->
-                                if (value != latestDraftText) {
-                                    latestOnDraftChange(value)
-                                }
-                            }
-                        }
                         if (inputState.text.isEmpty()) {
                             Text(
                                 text = stringResource(
@@ -1942,8 +2023,6 @@ private fun ComposerAttachmentChip(
     }
 }
 
-private val ClearContextPink = androidx.compose.ui.graphics.Color(0xFFF26D85)
-
 /** Uses the primary color when ample context remains, shifting to warning and error near the limit. */
 @Composable
 private fun contextRemainingColor(remaining: Float): androidx.compose.ui.graphics.Color {
@@ -2111,46 +2190,37 @@ private fun ContextUsagePopoverBody(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(
+            TextButton(
+                text = compactLabel,
                 onClick = onCompactContext,
                 enabled = canCompact,
                 minWidth = 0.dp,
                 minHeight = 36.dp,
                 cornerRadius = 12.dp,
-                colors = ButtonDefaults.buttonColors(
+                colors = ButtonDefaults.textButtonColors(
                     color = scheme.primary.copy(alpha = 0.14f),
-                    disabledColor = scheme.secondaryContainer.copy(alpha = 0.65f),
+                    disabledColor = scheme.secondaryContainer.copy(alpha = 0.45f),
+                    textColor = scheme.primary,
+                    disabledTextColor = scheme.disabledOnSurface,
                 ),
                 insideMargin = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                textStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = compactLabel,
-                    color = if (canCompact) scheme.primary else scheme.onSurfaceVariantSummary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Button(
+            )
+            TextButton(
+                text = stringResource(R.string.wb_context_clear),
                 onClick = onClearContext,
                 minWidth = 0.dp,
                 minHeight = 36.dp,
                 cornerRadius = 12.dp,
-                colors = ButtonDefaults.buttonColors(color = ClearContextPink.copy(alpha = 0.14f)),
+                colors = ButtonDefaults.textButtonColors(
+                    color = scheme.error.copy(alpha = 0.12f),
+                    textColor = scheme.error,
+                ),
                 insideMargin = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                textStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = stringResource(R.string.wb_context_clear),
-                    color = ClearContextPink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            )
         }
     }
 }
@@ -2653,6 +2723,197 @@ private fun HitokotoBanner(
             }
         } else {
             Spacer(Modifier.height(36.dp))
+        }
+    }
+}
+
+private data class SlashCommandSpec(
+    val command: String,
+    val icon: ImageVector,
+    @param:StringRes val descriptionRes: Int,
+    @param:StringRes val argHintRes: Int? = null,
+)
+
+private val WorkbenchSlashCommands = listOf(
+    SlashCommandSpec(
+        command = "/compact",
+        icon = NekoIcons.Sparkles,
+        descriptionRes = R.string.wb_slash_compact_description,
+        argHintRes = R.string.wb_slash_compact_arg_hint,
+    ),
+)
+
+private fun matchSlashCommands(input: String): List<SlashCommandSpec> {
+    val raw = input.trimStart()
+    // Normalize full-width slash from CJK keyboards so users can trigger commands without switching IME mode.
+    val token = if (raw.startsWith('\uFF0F')) "/${raw.substring(1)}" else raw
+    if (!token.startsWith('/') || token.any { it.isWhitespace() }) {
+        return emptyList()
+    }
+    return WorkbenchSlashCommands.filter { spec ->
+        spec.command.startsWith(token, ignoreCase = true)
+    }
+}
+
+@Composable
+private fun SlashCommandPopupOverlay(
+    visible: Boolean,
+    commands: List<SlashCommandSpec>,
+    anchorBoundsInWindow: Rect?,
+    rootTopLeftInWindow: Offset,
+    backdrop: Backdrop,
+    onSelectCommand: (SlashCommandSpec) -> Unit,
+) {
+    if (anchorBoundsInWindow == null) return
+    val density = LocalDensity.current
+    val anchorLeftPx = (anchorBoundsInWindow.left - rootTopLeftInWindow.x).roundToInt().coerceAtLeast(0)
+    val anchorTopPx = (anchorBoundsInWindow.top - rootTopLeftInWindow.y).roundToInt()
+    val composerWidthDp = with(density) { anchorBoundsInWindow.width.toDp() }
+    val cardMaxWidthDp = minOf(composerWidthDp, 360.dp).coerceAtLeast(220.dp)
+    val gapPx = with(density) { 8.dp.roundToPx() }
+    val minTopPx = with(density) { 8.dp.roundToPx() }
+
+    // Positioned directly above the composer in the root overlay layer so chat and idle layouts never jump.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .layout { measurable, constraints ->
+                val maxW = with(density) { cardMaxWidthDp.roundToPx() }.coerceIn(1, constraints.maxWidth)
+                val maxH = (anchorTopPx - gapPx - minTopPx).coerceAtLeast(1)
+                val placeable = measurable.measure(
+                    constraints.copy(
+                        minWidth = 0,
+                        maxWidth = maxW,
+                        minHeight = 0,
+                        maxHeight = maxH,
+                    ),
+                )
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    val x = anchorLeftPx.coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0))
+                    val y = (anchorTopPx - gapPx - placeable.height).coerceAtLeast(minTopPx)
+                    placeable.placeRelative(x, y)
+                }
+            },
+    ) {
+        AnimatedVisibility(
+            visible = visible && commands.isNotEmpty(),
+            enter = fadeIn(tween(150)) + slideInVertically(tween(180)) { it / 4 },
+            exit = fadeOut(tween(120)) + slideOutVertically(tween(140)) { it / 4 },
+        ) {
+            SlashCommandSuggestionCard(
+                commands = commands,
+                backdrop = backdrop,
+                maxWidth = cardMaxWidthDp,
+                onSelectCommand = onSelectCommand,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SlashCommandSuggestionCard(
+    commands: List<SlashCommandSpec>,
+    backdrop: Backdrop,
+    maxWidth: Dp,
+    onSelectCommand: (SlashCommandSpec) -> Unit,
+) {
+    val visuals = GlassPopupDefaults.visuals()
+    val glassShape = GlassPopupDefaults.shape(16.dp)
+
+    Column(
+        modifier = Modifier
+            .widthIn(min = minOf(240.dp, maxWidth), max = maxWidth)
+            .fillMaxWidth()
+            .heightIn(max = 240.dp)
+            .glassPanel(
+                backdrop = backdrop,
+                shape = glassShape,
+                style = visuals.style,
+                alpha = visuals.alpha,
+                material = visuals.material,
+                stroke = visuals.stroke,
+                shadow = visuals.shadow,
+                shading = false,
+                fallback = Modifier
+                    .clip(glassShape)
+                    .background(visuals.containerColor),
+            )
+            .verticalScroll(rememberScrollState())
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        commands.forEach { command ->
+            SlashCommandSuggestionRow(
+                command = command,
+                onClick = { onSelectCommand(command) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SlashCommandSuggestionRow(
+    command: SlashCommandSpec,
+    onClick: () -> Unit,
+) {
+    val scheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(11.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(scheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = command.icon,
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = command.command,
+                    color = scheme.onSurface,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                command.argHintRes?.let { hintRes ->
+                    Text(
+                        text = stringResource(hintRes),
+                        color = scheme.onSurfaceVariantActions,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Text(
+                text = stringResource(command.descriptionRes),
+                color = scheme.onSurfaceSecondary,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

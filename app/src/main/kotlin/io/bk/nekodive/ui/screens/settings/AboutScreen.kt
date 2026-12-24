@@ -538,7 +538,7 @@ private fun AboutMainContent(
                             summary = "本项目基于 GPL-3.0 协议开源",
                             titleColor = scheme.onSurface,
                             summaryColor = scheme.onSurfaceVariantSummary,
-                            onClick = { onOpenUrl("https://github.com/Jelly10086/NekoDive") },
+                            onClick = { onOpenUrl("https://github.com/Jelly10086/Nekodive") },
                         )
                         LinkActionRow(
                             title = "检查更新",
@@ -553,7 +553,7 @@ private fun AboutMainContent(
                             summary = null,
                             titleColor = scheme.onSurface,
                             summaryColor = scheme.onSurfaceVariantSummary,
-                            onClick = { onOpenUrl("https://github.com/Jelly10086/NekoDive/releases") },
+                            onClick = { onOpenUrl("https://github.com/Jelly10086/Nekodive/releases") },
                         )
                         LinkActionRow(
                             title = "致谢",

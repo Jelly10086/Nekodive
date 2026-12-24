@@ -30,11 +30,11 @@ sealed interface UpdateCheckResult {
 
 object AppUpdateChecker {
     private const val LATEST_RELEASE_API =
-        "https://api.github.com/repos/Jelly10086/NekoDive/releases/latest"
+        "https://api.github.com/repos/Jelly10086/Nekodive/releases/latest"
     private const val LATEST_RELEASE_WEB =
-        "https://github.com/Jelly10086/NekoDive/releases/latest"
+        "https://github.com/Jelly10086/Nekodive/releases/latest"
     private const val RELEASES_PAGE_URL =
-        "https://github.com/Jelly10086/NekoDive/releases"
+        "https://github.com/Jelly10086/Nekodive/releases"
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()

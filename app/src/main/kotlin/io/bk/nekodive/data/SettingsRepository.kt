@@ -97,6 +97,24 @@ class SettingsRepository(context: Context) {
         updateState { current -> current.copy(keepScreenOnWhileRunning = enabled) }
     }
 
+    fun setLiuliumeiEasterEggEnabled(enabled: Boolean) {
+        updateState { current -> current.copy(liuliumeiEasterEggEnabled = enabled) }
+    }
+
+    /** Toggles and persists the live-control easter egg status text, returning the new state. */
+    fun toggleLiuliumeiEasterEgg(): Boolean {
+        var next = false
+        updateState { current ->
+            next = !current.liuliumeiEasterEggEnabled
+            current.copy(liuliumeiEasterEggEnabled = next)
+        }
+        return next
+    }
+
+    /** Resolves the localized live-control status label according to the persisted easter egg setting. */
+    fun liveControlStatusLabel(context: Context = appContext): String =
+        AppLocaleManager.string(context, _settings.value.liveControlStatusRes())
+
     fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) {
         updateState { current ->
             val updated = transform(current.appearance)
@@ -322,6 +340,7 @@ class SettingsRepository(context: Context) {
             prefs[KEY_REASONING_EFFORT] = state.reasoningEffort.name
             prefs[KEY_ADAPTIVE_THINKING] = state.adaptiveThinking.toString()
             prefs[KEY_SPEED_TIER] = state.speedTier.name
+            prefs[KEY_LIULIUMEI_EASTER_EGG] = state.liuliumeiEasterEggEnabled.toString()
             LEGACY_KEYS.forEach(prefs::remove)
         }
     }
@@ -363,6 +382,8 @@ class SettingsRepository(context: Context) {
             speedTier = prefs[KEY_SPEED_TIER]
                 ?.let { name -> SpeedTier.entries.firstOrNull { it.name == name } }
                 ?: SpeedTier.STANDARD,
+            liuliumeiEasterEggEnabled = prefs[KEY_LIULIUMEI_EASTER_EGG]?.toBooleanStrictOrNull()
+                ?: defaults.liuliumeiEasterEggEnabled,
         ).reconcileSelection()
     }
 
@@ -428,6 +449,7 @@ class SettingsRepository(context: Context) {
         val KEY_REASONING_EFFORT = stringPreferencesKey("reasoning_effort")
         val KEY_ADAPTIVE_THINKING = stringPreferencesKey("adaptive_thinking")
         val KEY_SPEED_TIER = stringPreferencesKey("speed_tier")
+        val KEY_LIULIUMEI_EASTER_EGG = stringPreferencesKey("liuliumei_easter_egg_enabled")
         val LEGACY_KEYS = listOf(
             stringPreferencesKey("providers_json"),
             stringPreferencesKey("active_provider_id"),

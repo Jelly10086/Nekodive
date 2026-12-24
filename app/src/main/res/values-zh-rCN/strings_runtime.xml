@@ -9,7 +9,8 @@
     <string name="rt_status_resuming">继续执行</string>
     <string name="rt_status_executing">执行中</string>
     <string name="rt_status_replanning">重新规划</string>
-    <string name="rt_status_live_control">实时控制中</string>
+    <string name="rt_status_live_control">模型正在使用你的设备中...</string>
+    <string name="rt_status_live_control_easter_egg">溜溜梅正在使用你的设备中...</string>
     <string name="rt_status_waiting_screen_share">等待屏幕共享授权</string>
     <string name="rt_status_observing_screen">观察屏幕 (%1$d)</string>
     <string name="rt_status_thinking">思考中 (%1$d)</string>

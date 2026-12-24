@@ -3,6 +3,8 @@
 
 package io.bk.nekodive.data
 
+import androidx.annotation.StringRes
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.BuiltinProviders
 import io.bk.nekodive.data.provider.ProviderModelTarget
 import io.bk.nekodive.data.provider.ProviderSetting
@@ -76,7 +78,16 @@ data class AppSettings(
     val reasoningEffort: ReasoningEffort = ReasoningEffort.DEFAULT,
     val adaptiveThinking: Boolean = true,
     val speedTier: SpeedTier = SpeedTier.STANDARD,
+    val liuliumeiEasterEggEnabled: Boolean = false,
 ) {
+    /** Returns the string resource ID for the live-control status label. */
+    @StringRes
+    fun liveControlStatusRes(): Int =
+        if (liuliumeiEasterEggEnabled) {
+            R.string.rt_status_live_control_easter_egg
+        } else {
+            R.string.rt_status_live_control
+        }
     fun selectedProvider(): ProviderSetting? = providers.firstOrNull { it.id == selectedProviderId }
 
     /** Target is usable only when both provider and model are enabled; shared by send, picker, and status UI. */

@@ -9,7 +9,8 @@
     <string name="rt_status_resuming">Resuming</string>
     <string name="rt_status_executing">Running</string>
     <string name="rt_status_replanning">Replanning</string>
-    <string name="rt_status_live_control">Live control</string>
+    <string name="rt_status_live_control">Model is using your device...</string>
+    <string name="rt_status_live_control_easter_egg">Liuliumei is using your device...</string>
     <string name="rt_status_waiting_screen_share">Waiting for screen share</string>
     <string name="rt_status_observing_screen">Observing screen (%1$d)</string>
     <string name="rt_status_thinking">Thinking (%1$d)</string>

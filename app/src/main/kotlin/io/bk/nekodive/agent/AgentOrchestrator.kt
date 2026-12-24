@@ -43,7 +43,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -135,6 +137,28 @@ class AgentOrchestrator(
                     OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idle, visible = overlay.capsuleVisible)
                 }
             }
+        }
+        scope.launch {
+            settingsRepository.settings
+                .map { it.liuliumeiEasterEggEnabled }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    if (SkydiveSessionBus.isConnected()) {
+                        val liveLabel = settingsRepository.liveControlStatusLabel(appContext)
+                        _state.update { current ->
+                            if (current.isRunning && current.capsuleState == AgentCapsuleState.Working) {
+                                current.copy(statusLabel = liveLabel)
+                            } else {
+                                current
+                            }
+                        }
+                        val overlay = OverlayStateBus.state.value
+                        if (overlay.capsuleState == AgentCapsuleState.Working) {
+                            OverlayStateBus.updateCapsule(AgentCapsuleState.Working, liveLabel, visible = overlay.capsuleVisible)
+                        }
+                    }
+                }
         }
     }
 
@@ -480,7 +504,7 @@ class AgentOrchestrator(
             val sent = SkydiveSessionBus.sendInstruction(prompt)
             if (sent) {
                 appendHistory("user", prompt)
-                val liveLabel = rt(R.string.rt_status_live_control)
+                val liveLabel = settingsRepository.liveControlStatusLabel(appContext)
                 _state.update {
                     it.copy(
                         capsuleState = AgentCapsuleState.Working,

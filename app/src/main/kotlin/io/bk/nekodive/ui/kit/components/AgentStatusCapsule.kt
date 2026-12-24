@@ -297,7 +297,7 @@ fun AgentStatusCapsule(
                     baseColor = Color(0x73F4F4F6),
                     highlightColor = Color.White,
                     style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal),
-                    modifier = Modifier.widthIn(max = 210.dp),
+                    modifier = Modifier.widthIn(max = 250.dp),
                 )
             } else {
                 Text(
@@ -306,7 +306,7 @@ fun AgentStatusCapsule(
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 210.dp),
+                    modifier = Modifier.widthIn(max = 250.dp),
                 )
             }
         }

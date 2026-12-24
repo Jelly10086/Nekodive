@@ -379,7 +379,7 @@ class SkydiveSessionService : Service() {
         when (event) {
             is SkydiveServerEvent.SessionCreated -> {
                 isSessionConnected = true
-                emitPhase(AppLocaleManager.string(this, R.string.rt_status_live_control))
+                emitPhase(NekoDiveApp.from(this).settingsRepository.liveControlStatusLabel(this))
                 if (!initialPromptSent) {
                     val prompt = initialPrompt
                     if (!prompt.isNullOrBlank()) {

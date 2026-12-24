@@ -15,6 +15,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.FrameLayout
@@ -42,6 +43,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -72,6 +74,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -87,6 +91,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -104,6 +109,7 @@ import io.bk.nekodive.R
 import io.bk.nekodive.data.AppUpdateChecker
 import io.bk.nekodive.data.ReleaseInfo
 import io.bk.nekodive.data.UpdateCheckResult
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.ui.kit.glass.LocalNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
 import io.bk.nekodive.ui.kit.glass.captureNekoGlassBackdrop
@@ -132,6 +138,8 @@ import java.net.URL
 
 private const val AUTHOR_AVATAR_URL = "https://github.com/Jelly10086.png?size=160"
 private const val ABOUT_CARD_CORNER_DP = 16
+private const val EASTER_EGG_TAP_COUNT = 5
+private const val EASTER_EGG_TAP_TIMEOUT_MS = 2_500L
 
 private object AuthorAvatarCache {
     @Volatile
@@ -204,6 +212,8 @@ private val OpenSourceCredits = listOf(
 
 @Composable
 fun AboutScreen(
+    easterEggEnabled: Boolean = false,
+    onToggleEasterEgg: (() -> Boolean)? = null,
     onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -214,9 +224,40 @@ fun AboutScreen(
     var showCreditsPage by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var availableRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var logoTapCount by remember { mutableIntStateOf(0) }
+    var lastLogoTapMs by remember { mutableLongStateOf(0L) }
+    var activeToast by remember { mutableStateOf<Toast?>(null) }
 
     BackHandler(enabled = showCreditsPage) {
         showCreditsPage = false
+    }
+
+    fun handleLogoTap() {
+        val now = SystemClock.elapsedRealtime()
+        val nextCount = if (now - lastLogoTapMs <= EASTER_EGG_TAP_TIMEOUT_MS) {
+            logoTapCount + 1
+        } else {
+            1
+        }
+        lastLogoTapMs = now
+        if (nextCount >= EASTER_EGG_TAP_COUNT) {
+            logoTapCount = 0
+            lastLogoTapMs = 0L
+            val nextEnabled = onToggleEasterEgg?.invoke() ?: !easterEggEnabled
+            val messageRes = if (nextEnabled) {
+                R.string.st_about_easter_egg_enabled
+            } else {
+                R.string.st_about_easter_egg_disabled
+            }
+            activeToast?.cancel()
+            activeToast = Toast.makeText(
+                context,
+                AppLocaleManager.string(context, messageRes),
+                Toast.LENGTH_SHORT,
+            ).also(Toast::show)
+        } else {
+            logoTapCount = nextCount
+        }
     }
 
     fun openUrl(url: String) {
@@ -285,6 +326,7 @@ fun AboutScreen(
                 onOpenCredits = { showCreditsPage = true },
                 onOpenUrl = ::openUrl,
                 onCopyBuildInfo = { text -> copyText("Nekodive Build", text) },
+                onLogoTap = ::handleLogoTap,
                 isCheckingUpdate = isCheckingUpdate,
                 onCheckForUpdates = ::checkForUpdates,
             )
@@ -338,6 +380,7 @@ private fun AboutMainContent(
     onOpenCredits: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onCopyBuildInfo: (String) -> Unit,
+    onLogoTap: () -> Unit,
     isCheckingUpdate: Boolean,
     onCheckForUpdates: () -> Unit,
 ) {
@@ -350,6 +393,8 @@ private fun AboutMainContent(
 
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var containerRootPos by remember { mutableStateOf(Offset.Zero) }
+    var logoSize by remember { mutableStateOf(IntSize.Zero) }
+    var versionHeightPx by remember { mutableIntStateOf(0) }
 
     val versionBadge = "v${BuildConfig.VERSION_NAME}"
     val buildTypeLabel = BuildConfig.BUILD_TYPE.replaceFirstChar { it.uppercaseChar() }
@@ -424,6 +469,8 @@ private fun AboutMainContent(
                 ambientState = ambientState,
                 primaryTextColor = scheme.onSurface,
                 secondaryTextColor = scheme.onSurface.copy(alpha = if (isDark) 0.62f else 0.56f),
+                onLogoSizeChanged = { logoSize = it },
+                onVersionHeightChanged = { versionHeightPx = it },
             )
 
             WidePageContent { sidePadding ->
@@ -439,7 +486,42 @@ private fun AboutMainContent(
                     ),
                 ) {
                     item(key = "hero_spacer") {
-                        Spacer(modifier = Modifier.height(heroHeight))
+                        // Align a transparent ripple-free tap target inside the scroll layer over the hero wordmark
+                        // so taps register reliably without blocking vertical scrolling or altering hero visuals.
+                        val tapWidth = with(density) {
+                            if (logoSize.width > 0) logoSize.width.toDp() else 240.dp
+                        }
+                        val tapHeight = with(density) {
+                            if (logoSize.height > 0) logoSize.height.toDp() else 64.dp
+                        }
+                        val versionSpacerHeight = with(density) {
+                            if (versionHeightPx > 0) versionHeightPx.toDp() else 18.dp
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(heroHeight),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .statusBarsPadding()
+                                    .padding(top = 12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = tapWidth, height = tapHeight)
+                                        .clickable(
+                                            enabled = scrollProgress < 0.35f,
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = onLogoTap,
+                                        ),
+                                )
+                                Spacer(modifier = Modifier.height(7.5.dp + versionSpacerHeight))
+                            }
+                        }
                     }
 
                     item(key = "build_info_card") {
@@ -727,6 +809,8 @@ private fun AboutHeroHeader(
     ambientState: AmbientAnimationState,
     primaryTextColor: Color,
     secondaryTextColor: Color,
+    onLogoSizeChanged: (IntSize) -> Unit,
+    onVersionHeightChanged: (Int) -> Unit,
 ) {
     val context = LocalContext.current
     val isDark = ambientState.isDark
@@ -780,11 +864,13 @@ private fun AboutHeroHeader(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.graphicsLayer {
-                    alpha = logoAlpha
-                    scaleX = logoScale
-                    scaleY = logoScale
-                },
+                modifier = Modifier
+                    .onSizeChanged(onLogoSizeChanged)
+                    .graphicsLayer {
+                        alpha = logoAlpha
+                        scaleX = logoScale
+                        scaleY = logoScale
+                    },
             ) {
                 if (NativeWordmarkBlend.isSupported) {
                     val lastIsDarkHolder = remember { booleanArrayOf(isDark) }
@@ -902,11 +988,13 @@ private fun AboutHeroHeader(
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Normal,
                 letterSpacing = 0.2.sp,
-                modifier = Modifier.graphicsLayer {
-                    alpha = versionFade
-                    scaleX = versionScale
-                    scaleY = versionScale
-                },
+                modifier = Modifier
+                    .onSizeChanged { onVersionHeightChanged(it.height) }
+                    .graphicsLayer {
+                        alpha = versionFade
+                        scaleX = versionScale
+                        scaleY = versionScale
+                    },
             )
         }
     }

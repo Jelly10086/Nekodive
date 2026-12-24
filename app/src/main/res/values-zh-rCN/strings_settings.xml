@@ -183,6 +183,8 @@
     <string name="st_about_releases">版本发布</string>
     <string name="st_about_acknowledgements">致谢</string>
     <string name="st_about_credits_intro">Nekodive 使用了以下项目的部分或全部内容，感谢这些项目的开发者提供的大力支持（排名顺序不分先后）</string>
+    <string name="st_about_easter_egg_enabled">溜溜梅正在使用你的设备中...</string>
+    <string name="st_about_easter_egg_disabled">已复原：模型正在使用你的设备中...</string>
 
     <!-- Providers -->
     <string name="st_prov_done_reorder">完成排序</string>

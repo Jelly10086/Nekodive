@@ -183,6 +183,8 @@
     <string name="st_about_releases">Releases</string>
     <string name="st_about_acknowledgements">Acknowledgements</string>
     <string name="st_about_credits_intro">Nekodive uses parts or all of the following projects. Thanks to their developers for their support (in no particular order).</string>
+    <string name="st_about_easter_egg_enabled">Liuliumei is using your device...</string>
+    <string name="st_about_easter_egg_disabled">Restored: Model is using your device...</string>
 
     <!-- Providers -->
     <string name="st_prov_done_reorder">Done sorting</string>

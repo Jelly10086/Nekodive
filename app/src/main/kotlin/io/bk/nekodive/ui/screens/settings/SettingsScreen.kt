@@ -427,6 +427,8 @@ private fun SettingsDetailContent(
         )
 
         SettingsSubRoute.About -> AboutScreen(
+            easterEggEnabled = settings.liuliumeiEasterEggEnabled,
+            onToggleEasterEgg = settingsRepository::toggleLiuliumeiEasterEgg,
             onBack = if (LocalShowTopBarBackButton.current) onBack else null,
         )
 

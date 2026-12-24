@@ -492,6 +492,16 @@ private fun AboutMainContent(
                     }
                 }
 
+                item(key = "author_header") {
+                    Text(
+                        text = "开发",
+                        color = scheme.onSurfaceVariantSummary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(start = 28.dp, top = 4.dp, bottom = 8.dp),
+                    )
+                }
+
                 item(key = "author_card") {
                     AboutGlassCard(
                         cardColor = cardColor,

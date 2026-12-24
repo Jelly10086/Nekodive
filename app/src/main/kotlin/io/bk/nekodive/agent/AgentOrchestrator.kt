@@ -94,13 +94,8 @@ class AgentOrchestrator(
     private var historyEpoch = 0L
     private var skydiveStepIndex = 0
     private var skydiveSessionId: String? = null
-    private var skydiveGoal: String? = null
-    private var skydiveLastAnchorStep = 0
     private val skydiveRecentActions = ArrayDeque<String>()
     private val skydiveReplyBuffer = StringBuilder()
-
-    @Volatile
-    private var skydiveLimitReachedNotice: String? = null
 
     @Volatile
     private var contextExplicitlyCleared = false
@@ -431,7 +426,6 @@ class AgentOrchestrator(
         confirmationGate?.cancel()
         confirmationGate = null
 
-        skydiveLimitReachedNotice = null
         if (SkydiveSessionBus.active.value) {
             SkydiveSessionBus.stop(appContext)
         }
@@ -485,8 +479,6 @@ class AgentOrchestrator(
         if (SkydiveSessionBus.isConnected() && SkydiveSessionBus.currentModelSlug() == modelSlug) {
             val sent = SkydiveSessionBus.sendInstruction(prompt)
             if (sent) {
-                skydiveGoal = prompt
-                skydiveLastAnchorStep = skydiveStepIndex
                 appendHistory("user", prompt)
                 val liveLabel = rt(R.string.rt_status_live_control)
                 _state.update {
@@ -549,9 +541,6 @@ class AgentOrchestrator(
             ).id
         skydiveSessionId = session.id
         skydiveStepIndex = 0
-        skydiveGoal = prompt
-        skydiveLastAnchorStep = 0
-        skydiveLimitReachedNotice = null
         synchronized(skydiveRecentActions) { skydiveRecentActions.clear() }
         skydiveReplyBuffer.setLength(0)
         val reasoningWire = SkydiveModels.resolveReasoningWire(settings.effectiveReasoningEffort())
@@ -643,35 +632,12 @@ class AgentOrchestrator(
                     val updated = taskLogRepository.getSession(sessionId) ?: _state.value.activeSession
                     if (skydiveStepIndex == 1 ||
                         !event.succeeded ||
-                        skydiveStepIndex % SKYDIVE_SNAPSHOT_INTERVAL_STEPS == 0 ||
-                        skydiveStepIndex >= MAX_SKYDIVE_STEPS
+                        skydiveStepIndex % SKYDIVE_SNAPSHOT_INTERVAL_STEPS == 0
                     ) {
                         persistActiveConversationSnapshot(updated)
                     }
                     _state.update {
                         it.copy(activeSession = updated)
-                    }
-                    if (skydiveStepIndex >= MAX_SKYDIVE_STEPS && skydiveLimitReachedNotice == null) {
-                        val notice = rt(R.string.rt_skydive_max_steps_reached, MAX_SKYDIVE_STEPS)
-                        taskLogRepository.log(LogLevel.Warn, TAG, notice)
-                        skydiveLimitReachedNotice = notice
-                        SkydiveSessionBus.stop(appContext)
-                        return
-                    }
-                    val goal = skydiveGoal
-                    if (!goal.isNullOrBlank() &&
-                        skydiveStepIndex - skydiveLastAnchorStep >= GOAL_ANCHOR_INTERVAL_STEPS &&
-                        SkydiveSessionBus.isConnected()
-                    ) {
-                        skydiveLastAnchorStep = skydiveStepIndex
-                        val reminder = "[Reminder] Stay focused on the user's goal: $goal. Avoid repeating actions that did not make progress."
-                        if (SkydiveSessionBus.sendInstruction(reminder)) {
-                            taskLogRepository.log(
-                                LogLevel.Info,
-                                TAG,
-                                "Sent Skydive goal reminder at step $skydiveStepIndex",
-                            )
-                        }
                     }
                 }
                 if (settingsRepository.settings.value.overlayVoice.replyWindowEnabled &&
@@ -699,9 +665,7 @@ class AgentOrchestrator(
                 persistActiveConversationSnapshot()
             }
             is SkydiveEvent.Closed -> {
-                val limitNotice = skydiveLimitReachedNotice
-                skydiveLimitReachedNotice = null
-                val reply = limitNotice ?: skydiveReplyBuffer.toString().trim().ifBlank { event.reason }
+                val reply = skydiveReplyBuffer.toString().trim().ifBlank { event.reason }
                 val stepCount = skydiveStepIndex
                 val recentSummary = synchronized(skydiveRecentActions) {
                     skydiveRecentActions.toList().takeLast(5).joinToString(" -> ")
@@ -716,7 +680,7 @@ class AgentOrchestrator(
                     skydiveSessionId = null
                 }
                 val finished = sessionId?.let { id -> taskLogRepository.getSession(id) } ?: _state.value.activeSession
-                if (limitNotice != null || stepCount > 0 || skydiveReplyBuffer.isNotEmpty()) {
+                if (stepCount > 0 || skydiveReplyBuffer.isNotEmpty()) {
                     val assistantNote = buildString {
                         append(reply)
                         if (stepCount > 0) {
@@ -729,8 +693,6 @@ class AgentOrchestrator(
                     }
                     appendHistory("assistant", assistantNote)
                 }
-                skydiveGoal = null
-                skydiveLastAnchorStep = 0
                 synchronized(skydiveRecentActions) { skydiveRecentActions.clear() }
                 persistActiveConversationSnapshot(finished)
                 val idleLabel = rt(R.string.rt_status_idle)
@@ -738,7 +700,7 @@ class AgentOrchestrator(
                 OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idleLabel, visible = OverlayStateBus.state.value.capsuleVisible)
                 OverlayStateBus.updateReply(
                     reply,
-                    visible = limitNotice != null && settingsRepository.settings.value.overlayVoice.replyWindowEnabled,
+                    visible = false,
                     streaming = false,
                 )
                 _state.update {
@@ -747,7 +709,6 @@ class AgentOrchestrator(
                         statusLabel = idleLabel,
                         isRunning = false,
                         streamingReply = finished?.finalReply ?: reply,
-                        errorMessage = limitNotice ?: it.errorMessage,
                         activeSession = finished,
                     )
                 }
@@ -758,9 +719,6 @@ class AgentOrchestrator(
     fun clearContext() {
         stopCurrentTurn()
         contextExplicitlyCleared = true
-        skydiveGoal = null
-        skydiveLastAnchorStep = 0
-        skydiveLimitReachedNotice = null
         synchronized(skydiveRecentActions) { skydiveRecentActions.clear() }
         synchronized(historyLock) {
             conversationHistory.clear()
@@ -923,7 +881,7 @@ class AgentOrchestrator(
 
             var priorHistory = buildModelPriorHistory(priorHistoryEndIndex)
 
-            while (stepIndex < MAX_STEPS && isTurnActive(turnId)) {
+            while (isTurnActive(turnId)) {
                 stepIndex++
                 val stepStart = System.currentTimeMillis()
                 val settings = settingsRepository.settings.value
@@ -1431,14 +1389,6 @@ class AgentOrchestrator(
                     previousSummary = stepCompactedSummary,
                     lastTopPackage = lastTopPackage,
                 )
-            }
-
-            if (isTurnActive(turnId)) {
-                val limitReply = rt(R.string.rt_agent_max_steps_reached, MAX_STEPS)
-                if (historyPersistedUserGoal) {
-                    appendHistory("assistant", limitReply)
-                }
-                finishSession(turnId, sessionId, limitReply)
             }
         } catch (_: CancellationException) {
             _state.update { it.copy(isCompacting = false) }
@@ -2055,35 +2005,93 @@ class AgentOrchestrator(
         contextSummary: String?,
         history: List<ConversationMessage>,
         previousSteps: List<TaskStepLog>,
-    ): String = buildString {
-        appendLine("Current user goal: $goal")
-        if (!contextSummary.isNullOrBlank()) {
-            appendLine()
-            appendLine("Prior compacted conversation summary:")
-            appendLine(contextSummary.trim())
-        }
-        val recentMessages = history.takeLast(6)
-        if (recentMessages.isNotEmpty()) {
-            appendLine()
-            appendLine("Recent conversation context:")
-            for (msg in recentMessages) {
+    ): String {
+        val trimmedGoal = goal.trim()
+        val trimmedSummary = contextSummary?.trim().orEmpty()
+        val header = buildString {
+            appendLine("Current user goal:")
+            appendLine(trimmedGoal)
+            if (trimmedSummary.isNotEmpty()) {
+                appendLine()
+                appendLine("Prior compacted conversation summary:")
+                appendLine(trimmedSummary)
+            }
+        }.trimEnd()
+
+        val remainingAfterHeader = (SKYDIVE_SESSION_CONTEXT_MAX_CHARS - header.length).coerceAtLeast(0)
+        // Reserve modest space for recent actions while dedicating most of the budget to full conversation messages.
+        val stepsReserve = minOf(SKYDIVE_CONTEXT_STEPS_RESERVE_CHARS, remainingAfterHeader / 4)
+        val messagesBudget = (remainingAfterHeader - stepsReserve).coerceAtLeast(0)
+
+        val messageEntries = ArrayList<String>()
+        if (messagesBudget > 0 && history.isNotEmpty()) {
+            val sectionOverhead = "\n\nRecent conversation context:\n".length
+            var used = sectionOverhead
+            for (msg in history.takeLast(SKYDIVE_CONTEXT_MAX_HISTORY_MESSAGES).asReversed()) {
                 val role = if (msg.role == "assistant") "Assistant" else "User"
-                val text = msg.text.replace('\n', ' ').trim().take(220)
-                if (text.isNotEmpty()) {
-                    appendLine("- $role: $text")
+                val text = msg.text.trim()
+                if (text.isEmpty()) continue
+                val formatted = "- $role: $text\n"
+                if (used + formatted.length <= messagesBudget) {
+                    messageEntries.add(formatted)
+                    used += formatted.length
+                } else if (messageEntries.isEmpty() && messagesBudget > sectionOverhead + 64) {
+                    val avail = (messagesBudget - sectionOverhead - role.length - 8).coerceAtLeast(32)
+                    messageEntries.add("- $role: ${text.take(avail)}\n")
+                    break
+                } else {
+                    break
                 }
             }
+            messageEntries.reverse()
         }
-        val recentSteps = previousSteps.takeLast(8)
-        if (recentSteps.isNotEmpty()) {
-            appendLine()
-            appendLine("Recent actions already performed:")
-            for (step in recentSteps) {
+
+        val messagesSection = if (messageEntries.isNotEmpty()) {
+            buildString {
+                appendLine()
+                appendLine("Recent conversation context:")
+                for (entry in messageEntries) {
+                    append(entry)
+                }
+            }.trimEnd()
+        } else {
+            ""
+        }
+
+        val remainingForSteps = (SKYDIVE_SESSION_CONTEXT_MAX_CHARS - header.length - messagesSection.length).coerceAtLeast(0)
+        val stepEntries = ArrayList<String>()
+        if (remainingForSteps > 0 && previousSteps.isNotEmpty()) {
+            val sectionOverhead = "\n\nRecent actions already performed:\n".length
+            var used = sectionOverhead
+            for (step in previousSteps.takeLast(SKYDIVE_CONTEXT_MAX_PREVIOUS_STEPS).asReversed()) {
                 val mark = if (step.success) "ok" else "failed"
-                appendLine("- #${step.stepIndex} ${step.summary} ($mark)")
+                val formatted = "- #${step.stepIndex} ${step.summary} ($mark)\n"
+                if (used + formatted.length <= remainingForSteps) {
+                    stepEntries.add(formatted)
+                    used += formatted.length
+                } else {
+                    break
+                }
             }
+            stepEntries.reverse()
         }
-    }.trim()
+
+        return buildString {
+            append(header)
+            if (messagesSection.isNotEmpty()) {
+                appendLine()
+                append(messagesSection)
+            }
+            if (stepEntries.isNotEmpty()) {
+                appendLine()
+                appendLine()
+                appendLine("Recent actions already performed:")
+                for (entry in stepEntries) {
+                    append(entry)
+                }
+            }
+        }.trim()
+    }
 
     private fun shouldSkipInitialObservation(prompt: String): Boolean {
         val trimmed = prompt.trim()
@@ -2323,8 +2331,6 @@ class AgentOrchestrator(
 
     private companion object {
         const val TAG = "AgentOrchestrator"
-        const val MAX_STEPS = 120
-        const val MAX_SKYDIVE_STEPS = 240
         const val MAX_UI_HISTORY_MESSAGES = 500
         const val MAX_SESSION_HISTORY = 20
         const val MAX_LOOP_HISTORY_MESSAGES = 24
@@ -2338,9 +2344,12 @@ class AgentOrchestrator(
         const val A11Y_BACKOFF_FAILURE_THRESHOLD = 2
         const val A11Y_BACKOFF_SKIP_STEPS = 6
         const val MAX_RECENT_SKYDIVE_ACTIONS = 12
+        const val SKYDIVE_SESSION_CONTEXT_MAX_CHARS = 15_000
+        const val SKYDIVE_CONTEXT_STEPS_RESERVE_CHARS = 2_000
+        const val SKYDIVE_CONTEXT_MAX_HISTORY_MESSAGES = 24
+        const val SKYDIVE_CONTEXT_MAX_PREVIOUS_STEPS = 24
         const val STEP_SNAPSHOT_INTERVAL = 4
-        const val SKYDIVE_SNAPSHOT_INTERVAL_STEPS = 5
-        const val GOAL_ANCHOR_INTERVAL_STEPS = 16
+        const val SKYDIVE_SNAPSHOT_INTERVAL_STEPS = 20
         const val MAX_GREETING_LENGTH = 24
         val BROWSER_OR_GAME_TOKENS = listOf(
             "chrome",

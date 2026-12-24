@@ -105,7 +105,7 @@ object SkydiveApi {
         }
     }
 
-    private const val MAX_EXTRA_CONTEXT_CHARS = 1800
+    private const val MAX_EXTRA_CONTEXT_CHARS = 16_000
 
     suspend fun createSession(
         transport: ProviderTransport,

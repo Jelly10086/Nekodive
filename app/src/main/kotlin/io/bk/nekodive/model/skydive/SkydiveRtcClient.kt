@@ -128,10 +128,7 @@ internal class SkydiveRtcClient(
 
         val vSource = f.createVideoSource(true)
         videoSource = vSource
-        val geom = capturer.currentGeometry()
-        runCatching {
-            vSource.adaptOutputFormat(geom.videoWidth, geom.videoHeight, TARGET_FPS)
-        }.onFailure { }
+        updateVideoOutputFormat(capturer.currentGeometry())
         capturer.start(vSource.capturerObserver)
         val vTrack = f.createVideoTrack("video0", vSource)
         videoTrack = vTrack
@@ -209,6 +206,22 @@ internal class SkydiveRtcClient(
         }.onFailure { }
     }
 
+    fun updateVideoOutputFormat(geometry: SkydiveGeometry) {
+        val vSource = videoSource ?: return
+        val landscapeW = maxOf(geometry.videoWidth, geometry.videoHeight)
+        val landscapeH = minOf(geometry.videoWidth, geometry.videoHeight)
+        runCatching {
+            // Configure both landscape and portrait targets so device rotation never crops or distorts frames.
+            vSource.adaptOutputFormat(
+                landscapeW,
+                landscapeH,
+                landscapeH,
+                landscapeW,
+                TARGET_FPS,
+            )
+        }.onFailure { }
+    }
+
     fun setMicrophoneEnabled(enabled: Boolean) {
         runCatching { audioTrack?.setEnabled(enabled) }.onFailure { }
     }
@@ -252,12 +265,14 @@ internal class SkydiveRtcClient(
         if (sender == null) return
         runCatching {
             val params = sender.parameters
-            params.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+            // Preserve native stream resolution during motion so small tablet UI text and game labels stay sharp.
+            params.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
             if (params.encodings.isNotEmpty()) {
                 for (encoding in params.encodings) {
                     encoding.maxFramerate = TARGET_FPS
                     encoding.minBitrateBps = MIN_VIDEO_BITRATE_BPS
                     encoding.maxBitrateBps = MAX_VIDEO_BITRATE_BPS
+                    encoding.scaleResolutionDownBy = 1.0
                 }
             }
             sender.parameters = params
@@ -300,6 +315,7 @@ internal class SkydiveRtcClient(
         var frameWidth = 0
         var frameHeight = 0
         var limReason = "none"
+        var encoderImpl: String? = null
         var rttMs = -1.0
         var availKbps = -1L
         var srcFrames = -1L
@@ -320,6 +336,9 @@ internal class SkydiveRtcClient(
                         frameHeight = m.longOr("frameHeight", frameHeight.toLong()).toInt()
                         (m["qualityLimitationReason"] as? String)?.takeIf(String::isNotBlank)?.let {
                             limReason = it
+                        }
+                        (m["encoderImplementation"] as? String)?.takeIf(String::isNotBlank)?.let {
+                            encoderImpl = it
                         }
                     }
                 }
@@ -381,6 +400,7 @@ internal class SkydiveRtcClient(
                 append("drop=").append(srcFrames - framesSent).append(' ')
             }
             append("lim=").append(limReason)
+            if (!encoderImpl.isNullOrBlank()) append(" enc=").append(encoderImpl)
             if (availKbps >= 0L) append(" availKbps=").append(availKbps)
             if (!extra.isNullOrBlank()) append(' ').append(extra)
         }
@@ -475,9 +495,9 @@ internal class SkydiveRtcClient(
         const val TARGET_FPS = SkydiveProjectionCapturer.DEFAULT_TARGET_FPS
         const val STATS_INTERVAL_MS = 10_000L
         private const val STATS_TAG = "SkydiveStats"
-        private const val MIN_VIDEO_BITRATE_BPS = 500_000
-        private const val START_VIDEO_BITRATE_KBPS = 1_500
-        private const val MAX_VIDEO_BITRATE_BPS = 3_500_000
+        private const val MIN_VIDEO_BITRATE_BPS = 1_000_000
+        private const val START_VIDEO_BITRATE_KBPS = 3_000
+        private const val MAX_VIDEO_BITRATE_BPS = 10_000_000
         private const val ICE_GATHER_TIMEOUT_MS = 2_000L
         private const val ICE_AFTER_FIRST_CANDIDATE_MS = 450L
 

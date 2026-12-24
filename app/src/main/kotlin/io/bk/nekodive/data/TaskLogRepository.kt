@@ -8,7 +8,9 @@ import android.os.Process
 import androidx.core.util.AtomicFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,6 +82,9 @@ class TaskLogRepository(context: Context) {
     private val file = File(context.applicationContext.filesDir, LOG_FILE_NAME)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
+    private val ioLock = Any()
+    private val persistScheduleLock = Any()
+    private var persistJob: Job? = null
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -96,7 +101,15 @@ class TaskLogRepository(context: Context) {
             val loaded = readFromDisk()
             synchronized(lock) {
                 if (_sessions.value.isEmpty()) {
-                    _sessions.value = loaded.sessions.take(MAX_SESSIONS)
+                    _sessions.value = loaded.sessions
+                        .take(MAX_SESSIONS)
+                        .map { session ->
+                            if (session.steps.size > MAX_STEPS_PER_SESSION) {
+                                session.copy(steps = session.steps.takeLast(MAX_STEPS_PER_SESSION))
+                            } else {
+                                session
+                            }
+                        }
                 }
                 if (_runtimeLogs.value.isEmpty()) {
                     _runtimeLogs.value = loaded.runtimeLogs.takeLast(MAX_RUNTIME_LOGS)
@@ -116,7 +129,7 @@ class TaskLogRepository(context: Context) {
         synchronized(lock) {
             _sessions.value = (listOf(session) + _sessions.value).take(MAX_SESSIONS)
         }
-        schedulePersist()
+        schedulePersist(immediate = true)
         return session
     }
 
@@ -124,13 +137,18 @@ class TaskLogRepository(context: Context) {
         synchronized(lock) {
             _sessions.value = _sessions.value.map { session ->
                 if (session.id == sessionId) {
-                    session.copy(steps = session.steps + step)
+                    val updatedSteps = if (session.steps.size >= MAX_STEPS_PER_SESSION) {
+                        session.steps.drop(session.steps.size - MAX_STEPS_PER_SESSION + 1) + step
+                    } else {
+                        session.steps + step
+                    }
+                    session.copy(steps = updatedSteps)
                 } else {
                     session
                 }
             }
         }
-        schedulePersist()
+        schedulePersist(immediate = false)
     }
 
     fun updateSessionStatus(
@@ -152,7 +170,7 @@ class TaskLogRepository(context: Context) {
                 }
             }
         }
-        schedulePersist()
+        schedulePersist(immediate = true)
     }
 
     fun getSession(sessionId: String): TaskSessionLog? =
@@ -170,32 +188,57 @@ class TaskLogRepository(context: Context) {
         synchronized(lock) {
             _runtimeLogs.value = (_runtimeLogs.value + entry).takeLast(MAX_RUNTIME_LOGS)
         }
-        schedulePersist()
+        schedulePersist(immediate = false)
     }
 
     fun clearSessions() {
         synchronized(lock) {
             _sessions.value = emptyList()
         }
-        schedulePersist()
+        schedulePersist(immediate = true)
     }
 
     fun clearRuntimeLogs() {
         synchronized(lock) {
             _runtimeLogs.value = emptyList()
         }
-        schedulePersist()
+        schedulePersist(immediate = true)
     }
 
-    private fun schedulePersist() {
-        val snapshot = synchronized(lock) {
-            PersistedLogsPayload(
-                sessions = _sessions.value,
-                runtimeLogs = _runtimeLogs.value,
-            )
+    private fun schedulePersist(immediate: Boolean = false) {
+        if (immediate) {
+            synchronized(persistScheduleLock) {
+                persistJob?.cancel()
+                persistJob = null
+            }
+            scope.launch {
+                flushPersist()
+            }
+            return
         }
-        scope.launch {
-            writeToDisk(snapshot)
+        synchronized(persistScheduleLock) {
+            if (persistJob?.isActive == true) return
+            persistJob = scope.launch {
+                delay(PERSIST_DEBOUNCE_MS)
+                synchronized(persistScheduleLock) {
+                    persistJob = null
+                }
+                flushPersist()
+            }
+        }
+    }
+
+    private fun flushPersist() {
+        // Acquire ioLock before snapshotting so disk writes always serialize in latest-state order
+        // without blocking in-memory step/log appends on disk I/O.
+        synchronized(ioLock) {
+            val snapshot = synchronized(lock) {
+                PersistedLogsPayload(
+                    sessions = _sessions.value,
+                    runtimeLogs = _runtimeLogs.value,
+                )
+            }
+            writeToDiskLocked(snapshot)
         }
     }
 
@@ -207,24 +250,24 @@ class TaskLogRepository(context: Context) {
         }.getOrElse { PersistedLogsPayload() }
     }
 
-    private fun writeToDisk(payload: PersistedLogsPayload) {
-        synchronized(lock) {
-            val encoded = json.encodeToString(payload).toByteArray(Charsets.UTF_8)
-            val atomicFile = AtomicFile(file)
-            val out = atomicFile.startWrite()
-            try {
-                out.write(encoded)
-                out.flush()
-                atomicFile.finishWrite(out)
-            } catch (_: Throwable) {
-                atomicFile.failWrite(out)
-            }
+    private fun writeToDiskLocked(payload: PersistedLogsPayload) {
+        val encoded = json.encodeToString(payload).toByteArray(Charsets.UTF_8)
+        val atomicFile = AtomicFile(file)
+        val out = atomicFile.startWrite()
+        try {
+            out.write(encoded)
+            out.flush()
+            atomicFile.finishWrite(out)
+        } catch (_: Throwable) {
+            atomicFile.failWrite(out)
         }
     }
 
     private companion object {
         const val LOG_FILE_NAME = "task_logs.json"
         const val MAX_SESSIONS = 100
+        const val MAX_STEPS_PER_SESSION = 500
         const val MAX_RUNTIME_LOGS = 500
+        const val PERSIST_DEBOUNCE_MS = 500L
     }
 }

@@ -31,13 +31,11 @@
     <string name="rt_attachment_voice_label">[Voice command]</string>
     <string name="rt_err_skydive_share_from_main">Please start Skydive screen-sharing authorization from the main app first</string>
     <string name="rt_err_screen_share_cancelled">Screen-sharing authorization cancelled</string>
-    <string name="rt_skydive_max_steps_reached">Reached Skydive step limit (%1$d steps). Stopped automatically to avoid excessive quota usage.</string>
     <string name="rt_session_steps_suffix"> (Executed %1$d steps)</string>
     <string name="rt_session_steps_with_recent_suffix"> (Executed %1$d steps: %2$s)</string>
     <string name="rt_session_previous_task_prefix">Previous task: %1$s</string>
     <string name="rt_agent_done_default">Done</string>
     <string name="rt_agent_task_completed_default">Task completed</string>
-    <string name="rt_agent_max_steps_reached">Maximum steps reached (%1$d)</string>
 
     <!-- Context compaction notices & errors -->
     <string name="rt_compact_already_running">Compacting context…</string>
@@ -198,6 +196,7 @@
     <string name="rt_skydive_phase_starting_stream">Starting screen stream</string>
     <string name="rt_skydive_projection_failed">Unable to obtain screen-sharing instance</string>
     <string name="rt_skydive_projection_ended">Screen sharing ended</string>
+    <string name="rt_skydive_capture_stalled">Screen sharing stream stalled (possibly taken over by another recorder or screen mirror). Session stopped.</string>
     <string name="rt_skydive_webrtc_disconnected">WebRTC connection disconnected</string>
     <string name="rt_skydive_phase_connecting">Connecting live session</string>
     <string name="rt_skydive_create_failed">Failed to create Skydive session</string>

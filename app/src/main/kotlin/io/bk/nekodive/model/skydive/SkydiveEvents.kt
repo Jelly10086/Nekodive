@@ -38,7 +38,13 @@ sealed interface SkydiveCoord {
 sealed interface SkydiveCommand {
     data class Move(val x: SkydiveCoord, val y: SkydiveCoord) : SkydiveCommand
     data class Click(val button: String, val x: SkydiveCoord?, val y: SkydiveCoord?) : SkydiveCommand
-    data class Drag(val x: SkydiveCoord?, val y: SkydiveCoord?) : SkydiveCommand
+    data class Drag(
+        val x: SkydiveCoord?,
+        val y: SkydiveCoord?,
+        val startX: SkydiveCoord? = null,
+        val startY: SkydiveCoord? = null,
+        val durationMs: Long? = null,
+    ) : SkydiveCommand
     data class Hold(val key: String?, val button: String?, val x: SkydiveCoord?, val y: SkydiveCoord?) : SkydiveCommand
     data class Release(val key: String?, val button: String?) : SkydiveCommand
     data class Hotkey(val name: String) : SkydiveCommand
@@ -162,6 +168,9 @@ object SkydiveEvents {
             "computer.drag" -> SkydiveCommand.Drag(
                 x = parseCoord(v["x"]),
                 y = parseCoord(v["y"]),
+                startX = parseCoord(v["start_x"] ?: v["from_x"]),
+                startY = parseCoord(v["start_y"] ?: v["from_y"]),
+                durationMs = v["duration_ms"]?.asPrimitive()?.longOrNull,
             )
             "computer.hold" -> SkydiveCommand.Hold(
                 key = v.optString("key"),

@@ -31,13 +31,11 @@
     <string name="rt_attachment_voice_label">[语音指令]</string>
     <string name="rt_err_skydive_share_from_main">请先在主界面启动 Skydive 屏幕共享授权</string>
     <string name="rt_err_screen_share_cancelled">已取消屏幕共享授权</string>
-    <string name="rt_skydive_max_steps_reached">已达 Skydive 最大步数限制（%1$d 步），已自动停止以避免消耗过多额度</string>
     <string name="rt_session_steps_suffix">（已执行 %1$d 步）</string>
     <string name="rt_session_steps_with_recent_suffix">（已执行 %1$d 步：%2$s）</string>
     <string name="rt_session_previous_task_prefix">上一轮任务：%1$s</string>
     <string name="rt_agent_done_default">已完成</string>
     <string name="rt_agent_task_completed_default">任务已完成</string>
-    <string name="rt_agent_max_steps_reached">已达最大步数 (%1$d)</string>
 
     <!-- Context compaction notices & errors -->
     <string name="rt_compact_already_running">正在压缩上下文…</string>
@@ -198,6 +196,7 @@
     <string name="rt_skydive_phase_starting_stream">启动屏幕推流</string>
     <string name="rt_skydive_projection_failed">无法获取屏幕共享实例</string>
     <string name="rt_skydive_projection_ended">屏幕共享已结束</string>
+    <string name="rt_skydive_capture_stalled">屏幕共享画面已中断（可能被其他录屏或投屏占用），已自动停止</string>
     <string name="rt_skydive_webrtc_disconnected">WebRTC 连接已断开</string>
     <string name="rt_skydive_phase_connecting">建立实时会话</string>
     <string name="rt_skydive_create_failed">Skydive 会话创建失败</string>

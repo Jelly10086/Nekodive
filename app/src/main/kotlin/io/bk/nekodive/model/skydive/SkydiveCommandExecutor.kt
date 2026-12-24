@@ -3,20 +3,22 @@
 
 package io.bk.nekodive.model.skydive
 
-import android.content.Context
 import android.view.KeyEvent
 import io.bk.nekodive.engine.ExecutionRouter
 import io.bk.nekodive.overlay.OverlayStateBus
 import kotlinx.coroutines.delay
+import kotlin.math.hypot
 
 internal class SkydiveCommandExecutor(
-    private val context: Context,
     private val executionRouter: ExecutionRouter,
     private val geometryProvider: () -> SkydiveGeometry,
 ) {
     private var cursorVideoX = 0f
     private var cursorVideoY = 0f
     private var cursorInitialized = false
+    private var pointerHeld = false
+    private var holdStartVideoX = 0f
+    private var holdStartVideoY = 0f
 
     suspend fun execute(command: SkydiveCommand): Result<String> {
         val geom = geometryProvider()
@@ -37,13 +39,14 @@ internal class SkydiveCommandExecutor(
             }
 
             is SkydiveCommand.Click -> {
+                pointerHeld = false
                 val tx = command.x?.resolve(cursorVideoX, geom.videoWidth.toFloat()) ?: cursorVideoX
                 val ty = command.y?.resolve(cursorVideoY, geom.videoHeight.toFloat()) ?: cursorVideoY
                 cursorVideoX = tx
                 cursorVideoY = ty
                 val (px, py) = geom.videoToPhysical(tx, ty)
                 val ok = if (command.button == "right") {
-                    executionRouter.longPress(px, py, durationMs = 600L)
+                    executionRouter.longPress(px, py, durationMs = DEFAULT_LONG_PRESS_MS)
                 } else {
                     executionRouter.tap(px, py)
                 }
@@ -52,27 +55,75 @@ internal class SkydiveCommandExecutor(
             }
 
             is SkydiveCommand.LongPress -> {
+                pointerHeld = false
                 val tx = command.x?.resolve(cursorVideoX, geom.videoWidth.toFloat()) ?: cursorVideoX
                 val ty = command.y?.resolve(cursorVideoY, geom.videoHeight.toFloat()) ?: cursorVideoY
                 cursorVideoX = tx
                 cursorVideoY = ty
                 val (px, py) = geom.videoToPhysical(tx, ty)
-                val ms = (command.durationMs ?: 600L).coerceIn(300L, 3_000L)
+                val ms = (command.durationMs ?: DEFAULT_LONG_PRESS_MS).coerceIn(300L, 3_000L)
                 val ok = executionRouter.longPress(px, py, durationMs = ms)
                 if (ok) Result.success("long_press (${px.toInt()}, ${py.toInt()})")
                 else Result.failure(IllegalStateException("input_failed"))
             }
 
             is SkydiveCommand.Drag -> {
-                val (sx, sy) = geom.videoToPhysical(cursorVideoX, cursorVideoY)
-                val tx = command.x?.resolve(cursorVideoX, geom.videoWidth.toFloat()) ?: cursorVideoX
-                val ty = command.y?.resolve(cursorVideoY, geom.videoHeight.toFloat()) ?: cursorVideoY
+                pointerHeld = false
+                val startVx = command.startX?.resolve(cursorVideoX, geom.videoWidth.toFloat()) ?: cursorVideoX
+                val startVy = command.startY?.resolve(cursorVideoY, geom.videoHeight.toFloat()) ?: cursorVideoY
+                val tx = command.x?.resolve(startVx, geom.videoWidth.toFloat()) ?: startVx
+                val ty = command.y?.resolve(startVy, geom.videoHeight.toFloat()) ?: startVy
                 cursorVideoX = tx
                 cursorVideoY = ty
+                val (sx, sy) = geom.videoToPhysical(startVx, startVy)
                 val (ex, ey) = geom.videoToPhysical(tx, ty)
-                val ok = executionRouter.swipe(sx, sy, ex, ey, durationMs = 360L)
-                if (ok) Result.success("drag (${sx.toInt()},${sy.toInt()})->(${ex.toInt()},${ey.toInt()})")
-                else Result.failure(IllegalStateException("input_failed"))
+                val distancePx = hypot((ex - sx).toDouble(), (ey - sy).toDouble())
+                // Convert zero-distance or micro-distance drags into a crisp tap instead of a slow stationary swipe.
+                if (distancePx < DRAG_TAP_THRESHOLD_PX) {
+                    val ok = executionRouter.tap(ex, ey)
+                    if (ok) Result.success("drag_tap (${ex.toInt()},${ey.toInt()})")
+                    else Result.failure(IllegalStateException("input_failed"))
+                } else {
+                    val durationMs = command.durationMs?.coerceIn(MIN_DRAG_DURATION_MS, 1_500L)
+                        ?: computeDragDurationMs(distancePx, maxOf(geom.physicalWidth, geom.physicalHeight))
+                    val ok = executionRouter.swipe(sx, sy, ex, ey, durationMs = durationMs)
+                    if (ok) Result.success("drag (${sx.toInt()},${sy.toInt()})->(${ex.toInt()},${ey.toInt()})")
+                    else Result.failure(IllegalStateException("input_failed"))
+                }
+            }
+
+            is SkydiveCommand.Hold -> {
+                if (command.button != null || (command.key == null && (command.x != null || command.y != null))) {
+                    val tx = command.x?.resolve(cursorVideoX, geom.videoWidth.toFloat()) ?: cursorVideoX
+                    val ty = command.y?.resolve(cursorVideoY, geom.videoHeight.toFloat()) ?: cursorVideoY
+                    cursorVideoX = tx
+                    cursorVideoY = ty
+                    holdStartVideoX = tx
+                    holdStartVideoY = ty
+                    pointerHeld = true
+                }
+                Result.success("noop")
+            }
+
+            is SkydiveCommand.Release -> {
+                if (!pointerHeld || (command.button == null && command.key != null)) {
+                    Result.success("noop")
+                } else {
+                    pointerHeld = false
+                    val (sx, sy) = geom.videoToPhysical(holdStartVideoX, holdStartVideoY)
+                    val (ex, ey) = geom.videoToPhysical(cursorVideoX, cursorVideoY)
+                    val distancePx = hypot((ex - sx).toDouble(), (ey - sy).toDouble())
+                    if (distancePx < DRAG_TAP_THRESHOLD_PX) {
+                        val ok = executionRouter.tap(ex, ey)
+                        if (ok) Result.success("release_tap (${ex.toInt()},${ey.toInt()})")
+                        else Result.failure(IllegalStateException("input_failed"))
+                    } else {
+                        val durationMs = computeDragDurationMs(distancePx, maxOf(geom.physicalWidth, geom.physicalHeight))
+                        val ok = executionRouter.swipe(sx, sy, ex, ey, durationMs = durationMs)
+                        if (ok) Result.success("release_drag (${sx.toInt()},${sy.toInt()})->(${ex.toInt()},${ey.toInt()})")
+                        else Result.failure(IllegalStateException("input_failed"))
+                    }
+                }
             }
 
             is SkydiveCommand.Scroll -> {
@@ -87,9 +138,15 @@ internal class SkydiveCommandExecutor(
                     (ax - clampedDx).coerceIn(0f, geom.videoWidth.toFloat()),
                     (ay - clampedDy).coerceIn(0f, geom.videoHeight.toFloat()),
                 )
-                val ok = executionRouter.swipe(sx, sy, ex, ey, durationMs = 320L)
-                if (ok) Result.success("scroll dx=${dx.toInt()} dy=${dy.toInt()}")
-                else Result.failure(IllegalStateException("input_failed"))
+                val distancePx = hypot((ex - sx).toDouble(), (ey - sy).toDouble())
+                if (distancePx < DRAG_TAP_THRESHOLD_PX) {
+                    Result.success("scroll noop")
+                } else {
+                    val durationMs = computeScrollDurationMs(distancePx, maxOf(geom.physicalWidth, geom.physicalHeight))
+                    val ok = executionRouter.swipe(sx, sy, ex, ey, durationMs = durationMs)
+                    if (ok) Result.success("scroll dx=${dx.toInt()} dy=${dy.toInt()}")
+                    else Result.failure(IllegalStateException("input_failed"))
+                }
             }
 
             is SkydiveCommand.Fling -> {
@@ -102,9 +159,20 @@ internal class SkydiveCommandExecutor(
                     (ax + dx).coerceIn(0f, geom.videoWidth.toFloat()),
                     (ay + dy).coerceIn(0f, geom.videoHeight.toFloat()),
                 )
-                val ok = executionRouter.swipe(sx, sy, ex, ey, durationMs = (command.durationMs ?: 220L).coerceIn(80L, 1200L))
-                if (ok) Result.success("fling dx=${dx.toInt()} dy=${dy.toInt()}")
-                else Result.failure(IllegalStateException("input_failed"))
+                val distancePx = hypot((ex - sx).toDouble(), (ey - sy).toDouble())
+                if (distancePx < DRAG_TAP_THRESHOLD_PX) {
+                    Result.success("fling noop")
+                } else {
+                    val ok = executionRouter.swipe(
+                        sx,
+                        sy,
+                        ex,
+                        ey,
+                        durationMs = (command.durationMs ?: DEFAULT_FLING_DURATION_MS).coerceIn(60L, 1_200L),
+                    )
+                    if (ok) Result.success("fling dx=${dx.toInt()} dy=${dy.toInt()}")
+                    else Result.failure(IllegalStateException("input_failed"))
+                }
             }
 
             is SkydiveCommand.Sleep -> {
@@ -127,8 +195,6 @@ internal class SkydiveCommandExecutor(
             is SkydiveCommand.Gesture -> executeGesture(command.name)
             is SkydiveCommand.LaunchApp -> executeLaunchApp(command.app)
 
-            is SkydiveCommand.Hold,
-            is SkydiveCommand.Release,
             SkydiveCommand.Wait,
             is SkydiveCommand.Label,
             is SkydiveCommand.NoOp,
@@ -212,23 +278,29 @@ internal class SkydiveCommandExecutor(
     private suspend fun executeLaunchApp(rawApp: String): Result<String> {
         val trimmed = rawApp.trim()
         if (trimmed.isEmpty()) return Result.failure(IllegalStateException("empty_app"))
-        val pkg = if (trimmed.contains('.') && context.packageManager.getLaunchIntentForPackage(trimmed) != null) {
-            trimmed
-        } else {
-            resolvePackageByLabel(trimmed) ?: trimmed
-        }
-        val ok = executionRouter.launchApp(pkg)
-        return if (ok) Result.success("launch $pkg") else Result.failure(IllegalStateException("app_not_found"))
+        val ok = executionRouter.launchApp(trimmed)
+        return if (ok) Result.success("launch $trimmed") else Result.failure(IllegalStateException("app_not_found"))
     }
 
-    private fun resolvePackageByLabel(query: String): String? {
-        val pm = context.packageManager
-        val apps = runCatching { pm.getInstalledApplications(0) }.getOrNull().orEmpty()
-        val match = apps.firstOrNull { info ->
-            pm.getApplicationLabel(info).toString().equals(query, ignoreCase = true)
-        } ?: apps.firstOrNull { info ->
-            pm.getApplicationLabel(info).toString().contains(query, ignoreCase = true)
-        }
-        return match?.packageName
+    private fun computeDragDurationMs(distancePx: Double, physicalLongEdge: Int): Long {
+        val normalized = (distancePx / physicalLongEdge.coerceAtLeast(1)).coerceIn(0.0, 1.0)
+        return (MIN_DRAG_DURATION_MS + (normalized * (MAX_DRAG_DURATION_MS - MIN_DRAG_DURATION_MS)).toLong())
+            .coerceIn(MIN_DRAG_DURATION_MS, MAX_DRAG_DURATION_MS)
+    }
+
+    private fun computeScrollDurationMs(distancePx: Double, physicalLongEdge: Int): Long {
+        val normalized = (distancePx / physicalLongEdge.coerceAtLeast(1)).coerceIn(0.0, 1.0)
+        return (MIN_SCROLL_DURATION_MS + (normalized * (MAX_SCROLL_DURATION_MS - MIN_SCROLL_DURATION_MS)).toLong())
+            .coerceIn(MIN_SCROLL_DURATION_MS, MAX_SCROLL_DURATION_MS)
+    }
+
+    private companion object {
+        const val DRAG_TAP_THRESHOLD_PX = 16.0
+        const val DEFAULT_LONG_PRESS_MS = 500L
+        const val MIN_DRAG_DURATION_MS = 140L
+        const val MAX_DRAG_DURATION_MS = 260L
+        const val MIN_SCROLL_DURATION_MS = 150L
+        const val MAX_SCROLL_DURATION_MS = 240L
+        const val DEFAULT_FLING_DURATION_MS = 180L
     }
 }

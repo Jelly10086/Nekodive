@@ -25,7 +25,8 @@ data class SkydiveGeometry(
             vy.coerceIn(0f, videoHeight.coerceAtLeast(1).toFloat())
 
     companion object {
-        const val DEFAULT_MAX_LONG_EDGE = 1056
+        // 1536 long edge maps cleanly to 1536x1024 on 3:2 tablets, 1536x960 on 16:10, and 1536x864 on 16:9.
+        const val DEFAULT_MAX_LONG_EDGE = 1536
 
         fun create(
             physicalWidth: Int,

@@ -18,6 +18,7 @@ import android.content.res.Configuration
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -182,7 +183,9 @@ class SkydiveSessionService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val phys = EngineImageCodec.physicalDisplaySize(this)
-        capturer?.updateGeometry(SkydiveGeometry.create(phys.x, phys.y))
+        val nextGeometry = SkydiveGeometry.create(phys.x, phys.y)
+        capturer?.updateGeometry(nextGeometry)
+        rtcClient?.updateVideoOutputFormat(nextGeometry)
     }
 
     override fun onDestroy() {
@@ -301,15 +304,42 @@ class SkydiveSessionService : Service() {
                 client.applyAnswer(handshake.answerSdp)
 
                 statsJob = launch {
+                    val powerManager = getSystemService(PowerManager::class.java)
+                    var prevRawFrames = screenCapturer.totalRawFrames()
+                    var stalledIntervals = 0
                     while (isActive && !shuttingDown) {
                         delay(SkydiveRtcClient.STATS_INTERVAL_MS)
                         if (shuttingDown) break
                         client.requestStatsLog(buildStatsExtra(screenCapturer))
+                        val currentRawFrames = screenCapturer.totalRawFrames()
+                        val interactive = powerManager?.isInteractive != false
+                        if (interactive && currentRawFrames == prevRawFrames) {
+                            stalledIntervals++
+                        } else {
+                            stalledIntervals = 0
+                        }
+                        prevRawFrames = currentRawFrames
+                        val visible = screenCapturer.isCapturedContentVisible()
+                        val stalled = (!visible && stalledIntervals >= 1) || stalledIntervals >= 2
+                        if (stalled) {
+                            val stalledSec = stalledIntervals * (SkydiveRtcClient.STATS_INTERVAL_MS / 1000L)
+                            val stallReason = AppLocaleManager.string(
+                                this@SkydiveSessionService,
+                                R.string.rt_skydive_capture_stalled,
+                            )
+                            taskLog.log(
+                                LogLevel.Warn,
+                                TAG,
+                                "Screen capture stalled (0 frames in ${stalledSec}s, visible=$visible, rawFrames=$currentRawFrames)",
+                            )
+                            SkydiveSessionBus.onEvent?.invoke(SkydiveEvent.Error(stallReason))
+                            shutdown(stallReason)
+                            break
+                        }
                     }
                 }
 
                 val executor = SkydiveCommandExecutor(
-                    context = this@SkydiveSessionService,
                     executionRouter = app.executionRouter,
                     geometryProvider = { screenCapturer.currentGeometry() },
                 )
@@ -368,18 +398,19 @@ class SkydiveSessionService : Service() {
                 var closeAfterBatch = false
                 val batchStartNs = SystemClock.elapsedRealtimeNanos()
                 for (update in updates) {
-                    val ts = System.currentTimeMillis().toDouble()
                     if (closeAfterBatch) {
+                        val ts = System.currentTimeMillis().toDouble()
                         results.add(SkydiveCommandResult(update.commandId, false, ts, "session_hung_up"))
                         continue
                     }
                     val cmdStartNs = SystemClock.elapsedRealtimeNanos()
                     val outcome = executor.execute(update.command)
                     val cmdMs = (SystemClock.elapsedRealtimeNanos() - cmdStartNs) / 1_000_000L
+                    val completedTs = System.currentTimeMillis().toDouble()
                     recordCommandLatency(cmdMs)
                     if (outcome.isSuccess) {
                         val summary = outcome.getOrDefault("ok")
-                        results.add(SkydiveCommandResult(update.commandId, true, ts))
+                        results.add(SkydiveCommandResult(update.commandId, true, completedTs))
                         when (val cmd = update.command) {
                             is SkydiveCommand.Label -> {
                                 if (!cmd.text.isNullOrBlank()) {
@@ -396,16 +427,22 @@ class SkydiveSessionService : Service() {
                                 taskLog.log(LogLevel.Info, TAG, "Ignored no-op command: ${cmd.type}")
                             }
                             is SkydiveCommand.Hold,
-                            is SkydiveCommand.Release,
                             SkydiveCommand.Wait,
                             -> Unit
+                            is SkydiveCommand.Release -> {
+                                if (summary != "noop") {
+                                    postEvents.add(
+                                        SkydiveEvent.ActionExecuted(update.commandId, summary, true, null),
+                                    )
+                                }
+                            }
                             else -> {
                                 postEvents.add(
                                     SkydiveEvent.ActionExecuted(update.commandId, summary, true, null),
                                 )
                             }
                         }
-                        if (cmdMs >= SLOW_CMD_MS) {
+                        if (cmdMs >= SLOW_CMD_MS && update.command !is SkydiveCommand.Sleep) {
                             taskLog.log(LogLevel.Warn, TAG, "Slow command (${cmdMs}ms): $summary")
                         }
                         if (update.command is SkydiveCommand.Hangup || update.command is SkydiveCommand.Stop) {
@@ -413,7 +450,7 @@ class SkydiveSessionService : Service() {
                         }
                     } else {
                         val code = outcome.exceptionOrNull()?.message ?: "execution_failed"
-                        results.add(SkydiveCommandResult(update.commandId, false, ts, code))
+                        results.add(SkydiveCommandResult(update.commandId, false, completedTs, code))
                         postEvents.add(
                             SkydiveEvent.ActionExecuted(
                                 update.commandId,
@@ -503,10 +540,11 @@ class SkydiveSessionService : Service() {
         statsJob = null
         sessionJob?.cancel()
         sessionJob = null
-        runCatching { rtcClient?.close() }.onFailure { }
-        rtcClient = null
+        // Dispose capturer before closing WebRTC PeerConnection/VideoSource to avoid native use-after-free.
         runCatching { capturer?.dispose() }.onFailure { }
         capturer = null
+        runCatching { rtcClient?.close() }.onFailure { }
+        rtcClient = null
         runCatching { eglBase?.release() }.onFailure { }
         eglBase = null
         currentModelSlug = null

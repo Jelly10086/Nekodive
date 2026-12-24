@@ -37,8 +37,8 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
     !releaseKeyAlias.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
 
-val resolvedVersionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 10200
-val resolvedVersionName = (findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.2"
+val resolvedVersionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 10300
+val resolvedVersionName = (findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.3"
 val buildDateStamp = SimpleDateFormat("yyyyMMdd", Locale.US).apply {
     timeZone = TimeZone.getTimeZone("Asia/Shanghai")
 }.format(Date())

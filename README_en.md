@@ -6,7 +6,7 @@
 Get the Skydive experience on Android.
 
 <p>
-  <a href="https://github.com/Jelly10086/Nekodive/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-release-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="assets/badge-release-light.svg" /><img src="assets/badge-release-light.svg" alt="Release v1.2" /></picture></a>&nbsp;
+  <a href="https://github.com/Jelly10086/Nekodive/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-release-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="assets/badge-release-light.svg" /><img src="assets/badge-release-light.svg" alt="Release v1.3" /></picture></a>&nbsp;
   <a href="https://www.android.com/"><img src="assets/badge-android.svg" alt="Android 13+" /></a>&nbsp;
   <a href="LICENSE"><img src="assets/badge-license.svg" alt="GPL-3.0" /></a>
 </p>

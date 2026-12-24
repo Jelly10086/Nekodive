@@ -521,7 +521,7 @@ class AgentOverlayService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "NekoDive 悬浮窗",
+            "Nekodive 悬浮窗",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
             setShowBadge(false)

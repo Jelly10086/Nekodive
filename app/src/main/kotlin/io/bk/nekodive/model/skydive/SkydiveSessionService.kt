@@ -510,7 +510,7 @@ class SkydiveSessionService : Service() {
         )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_neocat_brand)
-            .setContentTitle("NekoDive 实时控制")
+            .setContentTitle("Nekodive 实时控制")
             .setContentText("正在共享屏幕并运行 Skydive 会话")
             .setOngoing(true)
             .setContentIntent(openPending)

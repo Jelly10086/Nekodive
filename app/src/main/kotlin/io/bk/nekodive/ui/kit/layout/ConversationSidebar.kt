@@ -114,14 +114,14 @@ fun ConversationSidebar(
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_neocat_brand),
-                contentDescription = "NekoDive",
+                contentDescription = "Nekodive",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .size(28.dp)
                     .clip(RoundedCornerShape(8.dp)),
             )
             Text(
-                text = "NekoDive",
+                text = "Nekodive",
                 color = scheme.onSurface,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,

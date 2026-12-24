@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">NekoDive</string>
-    <string name="accessibility_service_label">NekoDive 无障碍引擎</string>
+    <string name="app_name">Nekodive</string>
+    <string name="accessibility_service_label">Nekodive 无障碍引擎</string>
     <string name="accessibility_service_description">提供实时控件树增量观测、焦点校验、敏感页接管监测与触控手势执行。</string>
 </resources>

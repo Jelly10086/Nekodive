@@ -30,8 +30,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import io.bk.nekodive.R
 import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.VoiceEngineMode
+import io.bk.nekodive.i18n.AppLocaleManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -184,7 +186,7 @@ class VoiceInputController(context: Context) {
         if (!hasRecordAudioPermission()) {
             _state.value = VoiceInputState(
                 isListening = false,
-                errorMessage = "请先授予麦克风权限",
+                errorMessage = AppLocaleManager.string(appContext, R.string.rt_voice_mic_permission_required),
             )
             return
         }
@@ -237,7 +239,7 @@ class VoiceInputController(context: Context) {
                 _state.value = VoiceInputState(
                     isListening = false,
                     isRecordingAudio = false,
-                    errorMessage = "录音启动失败，请检查麦克风是否被占用",
+                    errorMessage = AppLocaleManager.string(appContext, R.string.rt_voice_record_start_failed),
                 )
                 onFinalCallback = null
                 captureNativeWavActive = false
@@ -275,7 +277,7 @@ class VoiceInputController(context: Context) {
                     isListening = false,
                     isTranscribing = false,
                     isRecordingAudio = false,
-                    errorMessage = "录音太短，请重试",
+                    errorMessage = AppLocaleManager.string(appContext, R.string.rt_voice_recording_too_short),
                 )
                 return null
             }
@@ -285,7 +287,7 @@ class VoiceInputController(context: Context) {
                     isListening = false,
                     isTranscribing = false,
                     isRecordingAudio = false,
-                    errorMessage = "未检测到语音",
+                    errorMessage = AppLocaleManager.string(appContext, R.string.rt_voice_no_speech_detected),
                 )
                 return null
             }
@@ -316,7 +318,7 @@ class VoiceInputController(context: Context) {
                 isListening = false,
                 isTranscribing = false,
                 isRecordingAudio = false,
-                errorMessage = "未配置语音转写引擎",
+                errorMessage = AppLocaleManager.string(appContext, R.string.rt_voice_no_transcriber),
             )
             return null
         }
@@ -423,7 +425,7 @@ class VoiceInputController(context: Context) {
                 abandonDuckingFocus()
                 _state.value = VoiceInputState(
                     isListening = false,
-                    errorMessage = "未检测到可用的语音识别服务",
+                    errorMessage = AppLocaleManager.string(appContext, R.string.rt_voice_no_service_available),
                 )
                 stopInternal(deliverResult = false)
                 return@launch
@@ -480,7 +482,7 @@ class VoiceInputController(context: Context) {
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
             )
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLocaleManager.effectiveLocale(appContext).toLanguageTag())
         }
         try {
             recognizer.startListening(intent)
@@ -568,7 +570,7 @@ class VoiceInputController(context: Context) {
                 isListening = false,
                 isTranscribing = false,
                 isRecordingAudio = false,
-                errorMessage = "请打开 Nekodive 后再使用语音输入",
+                errorMessage = AppLocaleManager.string(appContext, R.string.rt_voice_open_app_first),
             )
             stopInternal(deliverResult = false)
         }
@@ -641,7 +643,7 @@ class VoiceInputController(context: Context) {
                 isListening = false,
                 isTranscribing = false,
                 isRecordingAudio = false,
-                errorMessage = "未识别到语音",
+                errorMessage = AppLocaleManager.string(appContext, R.string.rt_voice_no_speech_recognized),
             )
             stopInternal(deliverResult = false)
             return
@@ -671,8 +673,8 @@ class VoiceInputController(context: Context) {
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
             )
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "请说出指令")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLocaleManager.effectiveLocale(appContext).toLanguageTag())
+            putExtra(RecognizerIntent.EXTRA_PROMPT, AppLocaleManager.string(appContext, R.string.rt_voice_speak_prompt))
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
 
@@ -963,35 +965,35 @@ class VoiceInputController(context: Context) {
         serviceLabel: String? = null,
         servicePackage: String? = null,
     ): String = when (error) {
-        SpeechRecognizer.ERROR_AUDIO -> "录音失败，请检查麦克风"
+        SpeechRecognizer.ERROR_AUDIO -> AppLocaleManager.string(appContext, R.string.rt_voice_err_audio)
         SpeechRecognizer.ERROR_CLIENT -> {
             val name = formatServiceName(serviceLabel, servicePackage)
-            if (name != null) "语音识别服务 ($name) 启动失败，请检查系统默认语音识别设置"
-            else "语音识别服务启动失败"
+            if (name != null) AppLocaleManager.string(appContext, R.string.rt_voice_err_client_named, name)
+            else AppLocaleManager.string(appContext, R.string.rt_voice_err_client)
         }
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
             if (!hasRecordAudioPermission()) {
-                "请先授予麦克风权限"
+                AppLocaleManager.string(appContext, R.string.rt_voice_mic_permission_required)
             } else {
                 val name = formatServiceName(serviceLabel, servicePackage)
                 if (name != null) {
-                    "语音识别服务 ($name) 无法使用麦克风，请在系统设置中检查其权限或更换默认语音识别服务"
+                    AppLocaleManager.string(appContext, R.string.rt_voice_err_mic_service_named, name)
                 } else {
-                    "系统语音识别服务无法使用麦克风，请在系统设置中检查其权限或更换默认语音识别服务"
+                    AppLocaleManager.string(appContext, R.string.rt_voice_err_mic_service)
                 }
             }
         }
         SpeechRecognizer.ERROR_NETWORK,
         SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-        -> "语音识别网络异常"
+        -> AppLocaleManager.string(appContext, R.string.rt_voice_err_network)
         SpeechRecognizer.ERROR_NO_MATCH,
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
-        -> "未识别到语音"
-        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "语音识别服务忙，请稍后重试"
-        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> "语音识别请求过于频繁，请稍后重试"
-        SpeechRecognizer.ERROR_SERVER -> "语音识别服务异常"
-        SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> "语音识别服务已断开，请重试"
-        else -> "语音识别失败 ($error)"
+        -> AppLocaleManager.string(appContext, R.string.rt_voice_no_speech_recognized)
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> AppLocaleManager.string(appContext, R.string.rt_voice_err_busy)
+        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> AppLocaleManager.string(appContext, R.string.rt_voice_err_too_many_requests)
+        SpeechRecognizer.ERROR_SERVER -> AppLocaleManager.string(appContext, R.string.rt_voice_err_server)
+        SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> AppLocaleManager.string(appContext, R.string.rt_voice_err_server_disconnected)
+        else -> AppLocaleManager.string(appContext, R.string.rt_voice_err_generic, error)
     }
 
     private fun formatServiceName(label: String?, packageName: String?): String? {

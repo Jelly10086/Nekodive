@@ -6,6 +6,8 @@ package io.bk.nekodive.model.skydive
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import io.bk.nekodive.R
+import io.bk.nekodive.i18n.AppLocaleManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -107,7 +109,7 @@ internal class SkydiveRtcClient(
                     onConnectionStateChanged(newState)
                 }
             },
-        ) ?: error("无法创建 WebRTC PeerConnection")
+        ) ?: error(AppLocaleManager.string(context, R.string.rt_skydive_rtc_pc_failed))
         peerConnection = pc
 
         val aSource = f.createAudioSource(
@@ -142,7 +144,7 @@ internal class SkydiveRtcClient(
 
         val dcInit = DataChannel.Init().apply { ordered = true }
         val dc = pc.createDataChannel(SkydiveModels.DATA_CHANNEL_LABEL, dcInit)
-            ?: error("无法创建 skydive_v1 DataChannel")
+            ?: error(AppLocaleManager.string(context, R.string.rt_skydive_rtc_dc_failed))
         dataChannel = dc
         dc.registerObserver(
             object : DataChannel.Observer {
@@ -171,14 +173,14 @@ internal class SkydiveRtcClient(
             withTimeoutOrNull(ICE_AFTER_FIRST_CANDIDATE_MS) { gatheringDone.await() }
         }
         return pc.localDescription?.description
-            ?: error("WebRTC ICE 收集后缺少本地 SDP")
+            ?: error(AppLocaleManager.string(context, R.string.rt_skydive_rtc_missing_sdp))
     }
 
     suspend fun applyAnswer(answerSdp: String) {
         if (!answerSupportsH264(answerSdp)) {
-            error("服务端 SDP 未协商 H.264 视频编码")
+            error(AppLocaleManager.string(context, R.string.rt_skydive_rtc_no_h264))
         }
-        val pc = peerConnection ?: error("WebRTC PeerConnection 未初始化")
+        val pc = peerConnection ?: error(AppLocaleManager.string(context, R.string.rt_skydive_rtc_pc_uninitialized))
         val hintedAnswer = applyVideoBitrateHintsToAnswer(answerSdp)
         if (hintedAnswer != answerSdp) {
             try {
@@ -397,7 +399,17 @@ internal class SkydiveRtcClient(
                     }
                     override fun onSetSuccess() = Unit
                     override fun onCreateFailure(error: String?) {
-                        if (cont.isActive) cont.resumeWithException(IllegalStateException("createOffer 失败：$error"))
+                        if (cont.isActive) {
+                            cont.resumeWithException(
+                                IllegalStateException(
+                                    AppLocaleManager.string(
+                                        context,
+                                        R.string.rt_skydive_rtc_create_offer_failed,
+                                        error.orEmpty(),
+                                    ),
+                                ),
+                            )
+                        }
                     }
                     override fun onSetFailure(error: String?) = Unit
                 },
@@ -415,7 +427,17 @@ internal class SkydiveRtcClient(
                     }
                     override fun onCreateFailure(error: String?) = Unit
                     override fun onSetFailure(error: String?) {
-                        if (cont.isActive) cont.resumeWithException(IllegalStateException("setLocalDescription 失败：$error"))
+                        if (cont.isActive) {
+                            cont.resumeWithException(
+                                IllegalStateException(
+                                    AppLocaleManager.string(
+                                        context,
+                                        R.string.rt_skydive_rtc_set_local_failed,
+                                        error.orEmpty(),
+                                    ),
+                                ),
+                            )
+                        }
                     }
                 },
                 sdp,
@@ -432,7 +454,17 @@ internal class SkydiveRtcClient(
                     }
                     override fun onCreateFailure(error: String?) = Unit
                     override fun onSetFailure(error: String?) {
-                        if (cont.isActive) cont.resumeWithException(IllegalStateException("setRemoteDescription 失败：$error"))
+                        if (cont.isActive) {
+                            cont.resumeWithException(
+                                IllegalStateException(
+                                    AppLocaleManager.string(
+                                        context,
+                                        R.string.rt_skydive_rtc_set_remote_failed,
+                                        error.orEmpty(),
+                                    ),
+                                ),
+                            )
+                        }
                     }
                 },
                 sdp,

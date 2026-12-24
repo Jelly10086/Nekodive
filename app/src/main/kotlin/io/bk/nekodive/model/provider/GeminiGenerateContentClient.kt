@@ -4,8 +4,10 @@
 package io.bk.nekodive.model.provider
 
 import android.util.Base64
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.ApiProtocol
 import io.bk.nekodive.data.provider.ReasoningEffort
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.AgentToolCatalog
 import io.bk.nekodive.model.ModelTurnRequest
 import io.bk.nekodive.model.ModelTurnResult
@@ -19,7 +21,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.Request
 
-/** Gemini GenerateContent 流式客户端，同时服务 Google AI Studio 与 Vertex AI。 */
+/** Streaming Gemini GenerateContent client supporting both Google AI Studio and Vertex AI. */
 internal class GeminiGenerateContentClient(
     private val transport: ProviderTransport,
 ) : ProtocolClient {
@@ -57,7 +59,17 @@ internal class GeminiGenerateContentClient(
                 val root = runCatching { ProviderJson.parseToJsonElement(payload).jsonObject }.getOrNull()
                     ?: return@readServerSentEvents
                 root["error"].asObject()?.let { error ->
-                    throw ProviderRequestException("模型返回错误：${error.str("message") ?: "未知错误"}")
+                    val detail = error.str("message") ?: AppLocaleManager.stringOrFallback(
+                        R.string.rt_model_err_unknown,
+                        "Unknown error",
+                    )
+                    throw ProviderRequestException(
+                        AppLocaleManager.stringOrFallback(
+                            R.string.rt_model_err_stream,
+                            "Model returned an error: %1\$s",
+                            detail,
+                        ),
+                    )
                 }
                 root["usageMetadata"].asObject()?.let { usage ->
                     usage.int("promptTokenCount")?.let { acc.inputTokens = it }

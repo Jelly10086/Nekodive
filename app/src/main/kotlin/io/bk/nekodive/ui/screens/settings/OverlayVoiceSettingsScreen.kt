@@ -18,8 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.bk.nekodive.NekoDiveApp
+import io.bk.nekodive.R
 import io.bk.nekodive.agent.SpeechTranscriber
 import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.ConfirmationMode
@@ -36,8 +38,17 @@ import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 
-private val CONFIRMATION_LABELS = listOf("按需询问", "自动执行", "仅观察")
-private val VOICE_ENGINE_LABELS = listOf("自动", "自定义接口", "Gemini 原生", "系统识别")
+private val CONFIRMATION_LABEL_RES = listOf(
+    R.string.st_ov_confirm_ask,
+    R.string.st_ov_confirm_auto,
+    R.string.st_ov_confirm_observe,
+)
+private val VOICE_ENGINE_LABEL_RES = listOf(
+    R.string.st_ov_voice_engine_auto,
+    R.string.st_ov_voice_engine_custom,
+    R.string.st_ov_voice_engine_gemini,
+    R.string.st_ov_voice_engine_system,
+)
 
 private enum class VoiceFieldDialog {
     None,
@@ -71,30 +82,33 @@ fun OverlayVoiceSettingsScreen(
         activeDialog = dialog
     }
 
+    val confirmationLabels = CONFIRMATION_LABEL_RES.map { stringResource(it) }
+    val voiceEngineLabels = VOICE_ENGINE_LABEL_RES.map { stringResource(it) }
+
     NekoScaffoldPage(
-        title = "悬浮窗与语音",
+        title = stringResource(R.string.st_item_overlay_voice),
         onBack = onBack,
         overlay = { backdrop ->
             val dialogMeta = when (activeDialog) {
                 VoiceFieldDialog.None -> null
                 VoiceFieldDialog.BaseUrl -> Triple(
-                    "语音接口地址",
-                    "兼容 POST /audio/transcriptions，如 https://api.openai.com/v1",
+                    stringResource(R.string.st_ov_dialog_endpoint_title),
+                    stringResource(R.string.st_ov_dialog_endpoint_summary),
                     "https://api.openai.com/v1",
                 )
                 VoiceFieldDialog.ApiKey -> Triple(
-                    "语音 API Key",
-                    "留空可清除已保存密钥",
+                    stringResource(R.string.st_ov_dialog_api_key_title),
+                    stringResource(R.string.st_ov_dialog_api_key_summary),
                     "sk-...",
                 )
                 VoiceFieldDialog.Model -> Triple(
-                    "识别模型",
-                    "如 whisper-1、whisper-large-v3-turbo 或 FunAudioLLM/SenseVoiceSmall",
+                    stringResource(R.string.st_ov_model_title),
+                    stringResource(R.string.st_ov_dialog_model_summary),
                     SpeechTranscriber.DEFAULT_MODEL,
                 )
                 VoiceFieldDialog.Language -> Triple(
-                    "识别语言",
-                    "使用 ISO 语言码（如 zh、en），填 auto 自动检测",
+                    stringResource(R.string.st_ov_language_title),
+                    stringResource(R.string.st_ov_dialog_language_summary),
                     "zh",
                 )
             }
@@ -112,7 +126,8 @@ fun OverlayVoiceSettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 NekoGlassDialogActions(
-                    confirmText = "保存",
+                    cancelText = stringResource(R.string.st_cancel),
+                    confirmText = stringResource(R.string.st_save),
                     onCancel = { activeDialog = VoiceFieldDialog.None },
                     onConfirm = {
                         val value = fieldState.text.toString().trim()
@@ -133,7 +148,7 @@ fun OverlayVoiceSettingsScreen(
                             VoiceFieldDialog.None -> Unit
                         }
                         activeDialog = VoiceFieldDialog.None
-                        Toast.makeText(context, "已保存", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.st_saved), Toast.LENGTH_SHORT).show()
                     },
                 )
             }
@@ -146,27 +161,27 @@ fun OverlayVoiceSettingsScreen(
                     .padding(bottom = 12.dp),
             ) {
                 ArrowPreference(
-                    title = "预览执行",
-                    summary = "演示胶囊、光标与字幕效果",
+                    title = stringResource(R.string.st_ov_preview_title),
+                    summary = stringResource(R.string.st_ov_preview_summary),
                     onClick = onStartPreviewExecution,
                 )
             }
         }
 
         item(key = "overlay_card") {
-            SmallTitle(text = "悬浮窗")
+            SmallTitle(text = stringResource(R.string.st_ov_group_overlay))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
                 SwitchPreference(
-                    title = "悬浮胶囊",
+                    title = stringResource(R.string.st_ov_floating_capsule),
                     checked = overlayState.capsuleVisible,
                     onCheckedChange = onToggleOverlayCapsule,
                 )
                 SwitchPreference(
-                    title = "光标光晕",
+                    title = stringResource(R.string.st_ov_cursor_glow),
                     checked = voice.orangeGlowEnabled,
                     onCheckedChange = { enabled ->
                         settingsRepository.updateOverlayVoice {
@@ -176,7 +191,7 @@ fun OverlayVoiceSettingsScreen(
                     },
                 )
                 SwitchPreference(
-                    title = "回复字幕窗",
+                    title = stringResource(R.string.st_ov_reply_subtitles),
                     checked = voice.replyWindowEnabled,
                     onCheckedChange = { enabled ->
                         settingsRepository.updateOverlayVoice {
@@ -186,27 +201,27 @@ fun OverlayVoiceSettingsScreen(
                     },
                 )
                 ArrowPreference(
-                    title = "重置胶囊位置",
-                    summary = "恢复默认位置",
+                    title = stringResource(R.string.st_ov_reset_capsule_pos),
+                    summary = stringResource(R.string.st_ov_reset_capsule_pos_summary),
                     onClick = {
                         settingsRepository.resetCapsulePosition()
                         OverlayStateBus.resetCapsulePosition()
-                        Toast.makeText(context, "已重置", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.st_reset_done), Toast.LENGTH_SHORT).show()
                     },
                 )
             }
         }
 
         item(key = "voice_card") {
-            SmallTitle(text = "语音识别")
+            SmallTitle(text = stringResource(R.string.st_ov_group_voice))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
                 GlassDropdownPreference(
-                    title = "识别引擎",
-                    items = VOICE_ENGINE_LABELS,
+                    title = stringResource(R.string.st_ov_voice_engine),
+                    items = voiceEngineLabels,
                     selectedIndex = voice.voiceEngineMode.ordinal,
                     backdrop = null,
                     onSelectedIndexChange = { index ->
@@ -218,8 +233,8 @@ fun OverlayVoiceSettingsScreen(
                     },
                 )
                 SwitchPreference(
-                    title = "静音自动停止",
-                    summary = "检测到停顿后自动结束并转写",
+                    title = stringResource(R.string.st_ov_auto_stop_silence),
+                    summary = stringResource(R.string.st_ov_auto_stop_silence_summary),
                     checked = voice.voiceAutoStopOnSilence,
                     onCheckedChange = { enabled ->
                         settingsRepository.updateOverlayVoice {
@@ -228,8 +243,8 @@ fun OverlayVoiceSettingsScreen(
                     },
                 )
                 SwitchPreference(
-                    title = "音频闪避",
-                    summary = "语音输入时降低媒体音量",
+                    title = stringResource(R.string.st_ov_audio_ducking),
+                    summary = stringResource(R.string.st_ov_audio_ducking_summary),
                     checked = voice.audioDuckingEnabled,
                     onCheckedChange = { enabled ->
                         settingsRepository.updateOverlayVoice {
@@ -239,22 +254,24 @@ fun OverlayVoiceSettingsScreen(
                 )
                 if (showCustomFields) {
                     ArrowPreference(
-                        title = "接口地址",
-                        summary = voice.voiceBaseUrl.ifBlank { "未填写（自动使用已登录账号或内置厂商）" },
+                        title = stringResource(R.string.st_ov_endpoint_title),
+                        summary = voice.voiceBaseUrl.ifBlank { stringResource(R.string.st_ov_endpoint_empty_summary) },
                         onClick = { openFieldDialog(VoiceFieldDialog.BaseUrl, voice.voiceBaseUrl) },
                     )
                     ArrowPreference(
-                        title = "API Key",
-                        summary = if (hasCustomKey) "已配置" else "未配置",
+                        title = stringResource(R.string.st_ov_api_key_title),
+                        summary = stringResource(
+                            if (hasCustomKey) R.string.st_ov_api_key_configured else R.string.st_ov_api_key_not_configured,
+                        ),
                         onClick = { openFieldDialog(VoiceFieldDialog.ApiKey, transcriber.readCustomApiKey()) },
                     )
                     ArrowPreference(
-                        title = "识别模型",
+                        title = stringResource(R.string.st_ov_model_title),
                         summary = voice.voiceModel.ifBlank { SpeechTranscriber.DEFAULT_MODEL },
                         onClick = { openFieldDialog(VoiceFieldDialog.Model, voice.voiceModel) },
                     )
                     ArrowPreference(
-                        title = "识别语言",
+                        title = stringResource(R.string.st_ov_language_title),
                         summary = voice.voiceLanguage.ifBlank { "zh" },
                         onClick = { openFieldDialog(VoiceFieldDialog.Language, voice.voiceLanguage) },
                     )
@@ -263,15 +280,15 @@ fun OverlayVoiceSettingsScreen(
         }
 
         item(key = "policy_card") {
-            SmallTitle(text = "执行策略")
+            SmallTitle(text = stringResource(R.string.st_ov_group_policy))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
                 GlassDropdownPreference(
-                    title = "确认策略",
-                    items = CONFIRMATION_LABELS,
+                    title = stringResource(R.string.st_ov_confirmation_policy),
+                    items = confirmationLabels,
                     selectedIndex = settings.engine.confirmationMode.ordinal,
                     backdrop = null,
                     onSelectedIndexChange = { index ->

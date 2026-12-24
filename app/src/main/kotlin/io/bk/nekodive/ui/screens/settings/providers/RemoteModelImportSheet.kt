@@ -21,10 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.ProviderModel
 import io.bk.nekodive.ui.kit.theme.LocalAppearanceSettings
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -37,7 +40,7 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 拉取到新模型时让用户挑选需要加入的模型；已存在的模型只刷新元数据。 */
+/** Lets the user pick which newly fetched models to adopt; existing models only refresh their metadata. */
 @Composable
 internal fun RemoteModelImportSheet(
     fetched: List<ProviderModel>?,
@@ -53,7 +56,7 @@ internal fun RemoteModelImportSheet(
         show = fetched != null,
         backdrop = backdrop,
         progressiveBlur = progressiveBlur,
-        title = "添加模型",
+        title = stringResource(R.string.st_model_add_title),
         onDismissRequest = onDismiss,
         onDismissFinished = { if (fetched == null) shown = null },
         insideMargin = DpSize(0.dp, 0.dp),
@@ -100,13 +103,13 @@ private fun ImportContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "新增 ${candidates.size} / 共 ${fetched.size}",
+                text = stringResource(R.string.st_import_summary_count, candidates.size, fetched.size),
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.weight(1f),
             )
             TextButton(
-                text = if (allVisibleSelected) "全不选" else "全选",
+                text = stringResource(if (allVisibleSelected) R.string.st_deselect_all else R.string.st_select_all),
                 enabled = visible.isNotEmpty(),
                 onClick = {
                     val ids = visible.mapTo(HashSet(), ProviderModel::modelId)
@@ -120,7 +123,7 @@ private fun ImportContent(
             onSearch = {},
             expanded = false,
             onExpandedChange = {},
-            label = "搜索模型",
+            label = stringResource(R.string.st_models_search_label),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -129,7 +132,7 @@ private fun ImportContent(
             if (visible.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        text = "无匹配结果",
+                        text = stringResource(R.string.st_no_matches),
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
@@ -168,7 +171,11 @@ private fun ImportContent(
             }
         }
         TextButton(
-            text = if (selected.isEmpty()) "仅更新元数据" else "添加 ${selected.size} 个模型",
+            text = if (selected.isEmpty()) {
+                stringResource(R.string.st_import_update_metadata_only)
+            } else {
+                pluralStringResource(R.plurals.st_import_add_count, selected.size, selected.size)
+            },
             colors = ButtonDefaults.textButtonColorsPrimary(),
             onClick = { onConfirm(selected) },
             modifier = Modifier

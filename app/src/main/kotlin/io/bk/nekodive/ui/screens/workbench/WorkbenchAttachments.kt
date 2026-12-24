@@ -9,6 +9,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import io.bk.nekodive.R
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.AttachedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -61,7 +63,8 @@ internal fun resolveComposerFileAttachment(
             }
         }
     }
-    val fallback = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: "未命名"
+    val fallback = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null }
+        ?: AppLocaleManager.string(context, R.string.wb_attachment_untitled)
     return ComposerAttachment(
         kind = kind,
         displayName = name?.ifBlank { null } ?: fallback,
@@ -78,7 +81,7 @@ internal fun resolveComposerFolderAttachment(
     val docId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
     val name = docId?.substringAfterLast(':')?.substringAfterLast('/')?.ifBlank { null }
         ?: uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null }
-        ?: "文件夹"
+        ?: AppLocaleManager.string(context, R.string.wb_attachment_folder_default)
     return ComposerAttachment(
         kind = AttachmentKind.Folder,
         displayName = name,
@@ -115,9 +118,9 @@ internal fun prepareComposerAttachments(
                 val encoded = item.uri?.let { decodeAndCompressImage(context, it) }
                 if (encoded != null) {
                     images.add(encoded)
-                    lines.add("[图片] ${item.displayName}")
+                    lines.add(AppLocaleManager.string(context, R.string.wb_attachment_tag_image, item.displayName))
                 } else {
-                    lines.add("[图片(读取失败)] ${item.displayName}")
+                    lines.add(AppLocaleManager.string(context, R.string.wb_attachment_tag_image_failed, item.displayName))
                 }
             }
 
@@ -125,19 +128,48 @@ internal fun prepareComposerAttachments(
                 val preview = item.uri?.let { readTextPreviewIfSupported(context, it, item.mimeType, item.displayName) }
                 val sizeLabel = item.sizeBytes?.let { " (${formatBytes(it)})" }.orEmpty()
                 if (preview != null) {
-                    lines.add("[文件] ${item.displayName}$sizeLabel\n```\n$preview\n```")
+                    lines.add(
+                        AppLocaleManager.string(
+                            context,
+                            R.string.wb_attachment_tag_file_preview,
+                            item.displayName,
+                            sizeLabel,
+                            preview,
+                        ),
+                    )
                 } else {
-                    lines.add("[文件] ${item.displayName}$sizeLabel URI: ${item.uri}")
+                    lines.add(
+                        AppLocaleManager.string(
+                            context,
+                            R.string.wb_attachment_tag_file_uri,
+                            item.displayName,
+                            sizeLabel,
+                            item.uri.toString(),
+                        ),
+                    )
                 }
             }
 
             AttachmentKind.Folder -> {
                 val location = item.path ?: item.uri?.toString().orEmpty()
-                lines.add("[文件夹] ${item.displayName} ($location)")
+                lines.add(
+                    AppLocaleManager.string(
+                        context,
+                        R.string.wb_attachment_tag_folder,
+                        item.displayName,
+                        location,
+                    ),
+                )
             }
 
             AttachmentKind.Path -> {
-                lines.add("[路径] ${item.path ?: item.displayName}")
+                lines.add(
+                    AppLocaleManager.string(
+                        context,
+                        R.string.wb_attachment_tag_path,
+                        item.path ?: item.displayName,
+                    ),
+                )
             }
         }
     }
@@ -204,7 +236,7 @@ private fun readTextPreviewIfSupported(
             }
             val truncated = readTotal > MAX_TEXT_FILE_BYTES
             val text = String(buf, 0, readTotal.coerceAtMost(MAX_TEXT_FILE_BYTES), Charsets.UTF_8)
-            if (truncated) "$text\n...(内容已截断)" else text
+            if (truncated) AppLocaleManager.string(context, R.string.wb_attachment_truncated, text) else text
         }
     }.getOrNull()
 }

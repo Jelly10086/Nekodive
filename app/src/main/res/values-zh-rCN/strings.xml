@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nekodive</string>
+    <string name="accessibility_service_label">Nekodive 无障碍引擎</string>
+    <string name="accessibility_service_description">提供实时控件树增量观测、焦点校验、敏感页接管监测与触控手势执行。</string>
+
+    <!-- Language -->
+    <string name="language_follow_system">跟随系统</string>
+
+    <!-- Overlay & voice status -->
+    <string name="overlay_capsule_listening">正在聆听</string>
+    <string name="overlay_capsule_idle">等待中</string>
+    <string name="overlay_capsule_transcribing">转写中...</string>
+
+    <!-- MainActivity toasts & conversation actions -->
+    <string name="toast_mic_permission_required">请先授予麦克风权限</string>
+    <string name="toast_overlay_permission_required">请先授予悬浮窗权限</string>
+    <string name="toast_preview_started">已启动预览</string>
+    <string name="action_rename">重命名</string>
+    <string name="action_archive">归档</string>
+    <string name="action_unarchive">取消归档</string>
+    <string name="action_delete">删除</string>
+    <string name="action_save">保存</string>
+    <string name="toast_archived">已归档</string>
+    <string name="toast_unarchived">已取消归档</string>
+    <string name="toast_deleted">已删除</string>
+    <string name="dialog_rename_conversation_title">重命名对话</string>
+    <string name="dialog_rename_conversation_label">对话标题</string>
+    <string name="dialog_delete_conversation_title">删除对话</string>
+    <string name="dialog_delete_conversation_summary">确定删除「%1$s」吗？无法撤销。</string>
+
+    <!-- Conversation & updates -->
+    <string name="conversation_default_title">新对话</string>
+    <string name="update_no_release">暂无已发布版本</string>
+    <string name="update_check_failed_code">检查更新失败（%1$d）</string>
+    <string name="update_parse_failed">版本信息解析失败</string>
+    <string name="update_check_failed_network">检查更新失败，请检查网络</string>
+    <string name="update_rate_limited">请求过于频繁，请稍后重试</string>
+
+    <!-- Providers & protocols -->
+    <string name="protocol_summary_gemini_ai_studio">Google AI Studio 接口</string>
+    <string name="protocol_summary_vertex_express">Vertex AI 快速模式</string>
+    <string name="speed_tier_standard">标准</string>
+    <string name="provider_name_bailian">阿里百炼</string>
+    <string name="provider_name_volcengine">火山方舟</string>
+    <string name="provider_name_zhipu">智谱 AI</string>
+    <string name="provider_name_hunyuan">腾讯混元</string>
+    <string name="provider_name_siliconflow">硅基流动</string>
+</resources>

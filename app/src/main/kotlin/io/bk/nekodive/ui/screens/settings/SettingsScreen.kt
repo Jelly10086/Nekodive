@@ -19,7 +19,10 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.RuntimeLogEntry
 import io.bk.nekodive.data.SettingsRepository
@@ -27,8 +30,10 @@ import io.bk.nekodive.data.TaskSessionLog
 import io.bk.nekodive.engine.ExecutionRouter
 import io.bk.nekodive.engine.PermissionHealthRepository
 import io.bk.nekodive.engine.PermissionHealthState
+import io.bk.nekodive.i18n.AppLanguage
 import io.bk.nekodive.mcp.McpServer
 import io.bk.nekodive.model.ModelClient
+import io.bk.nekodive.ui.kit.glass.LocalNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.icons.NekoIcons
 import io.bk.nekodive.ui.screens.logs.LogsScreen
 import io.bk.nekodive.ui.screens.settings.providers.ModelProviderListScreen
@@ -41,6 +46,10 @@ import io.bk.nekodive.ui.kit.layout.calculateDualPaneMasterWidth
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
+import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
@@ -49,6 +58,8 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 sealed interface SettingsSubRoute : NavKey {
@@ -113,7 +124,7 @@ fun SettingsHostScreen(
             }
 
             fun selectDetail(route: SettingsSubRoute) {
-                // 直接读取 detailStack 当前栈顶，避免 local function 引用捕获旧的 currentDetail 导致切回初始页（外观）失效。
+                // Read the live top of detailStack directly so the local function does not capture a stale currentDetail when switching back to Appearance.
                 if (detailStack.lastOrNull() == route) return
                 detailStack.clear()
                 detailStack.add(route)
@@ -132,6 +143,8 @@ fun SettingsHostScreen(
             Row(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.width(masterWidth).fillMaxHeight()) {
                     SettingsRootScreen(
+                        settings = settings,
+                        settingsRepository = settingsRepository,
                         selectedRoute = highlightedRoute,
                         onNavigate = ::selectDetail,
                         onBack = onBackToWorkbench,
@@ -219,6 +232,8 @@ fun SettingsHostScreen(
             ) {
                 entry<SettingsSubRoute.Root>(swipeDismiss = NavSwipeDirection.LeftToRight) {
                     SettingsRootScreen(
+                        settings = settings,
+                        settingsRepository = settingsRepository,
                         selectedRoute = null,
                         onNavigate = { target ->
                             if (target != SettingsSubRoute.Root && singleStack.none { it == target }) {
@@ -422,25 +437,64 @@ private fun SettingsDetailContent(
 
 @Composable
 private fun SettingsRootScreen(
+    settings: AppSettings,
+    settingsRepository: SettingsRepository,
     selectedRoute: SettingsSubRoute?,
     onNavigate: (SettingsSubRoute) -> Unit,
     onBack: (() -> Unit)?,
 ) {
+    val context = LocalContext.current
     val iconTint = MiuixTheme.colorScheme.onSurface
+    val languages = AppLanguage.entries
+    val languageLabels = languages.map { it.displayLabel(context) }
 
     NekoScaffoldPage(
-        title = "设置",
+        title = stringResource(R.string.st_title_settings),
         onBack = onBack,
     ) {
         item(key = "group_general") {
-            SmallTitle(text = "常规")
+            SmallTitle(text = stringResource(R.string.st_group_general))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
+                GlassDropdownPreference(
+                    title = stringResource(R.string.st_language_title),
+                    items = languageLabels,
+                    selectedIndex = languages.indexOf(settings.appLanguage).coerceAtLeast(0),
+                    backdrop = LocalNekoGlassBackdrop.current,
+                    startAction = {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Translate),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .size(20.dp),
+                            tint = iconTint,
+                        )
+                    },
+                    onSelectedIndexChange = { index ->
+                        languages.getOrNull(index)?.let(settingsRepository::setAppLanguage)
+                    },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.st_keep_screen_on_title),
+                    checked = settings.keepScreenOnWhileRunning,
+                    startAction = {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.DisplayBrightness),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .size(20.dp),
+                            tint = iconTint,
+                        )
+                    },
+                    onCheckedChange = settingsRepository::setKeepScreenOnWhileRunning,
+                )
                 ArrowPreference(
-                    title = "外观",
+                    title = stringResource(R.string.st_item_appearance),
                     startAction = {
                         Icon(
                             imageVector = NekoIcons.Sun,
@@ -455,7 +509,7 @@ private fun SettingsRootScreen(
                     onClick = { onNavigate(SettingsSubRoute.Appearance) },
                 )
                 ArrowPreference(
-                    title = "模型提供商",
+                    title = stringResource(R.string.st_item_model_providers),
                     startAction = {
                         Icon(
                             imageVector = NekoIcons.Sparkles,
@@ -473,14 +527,14 @@ private fun SettingsRootScreen(
         }
 
         item(key = "group_runtime") {
-            SmallTitle(text = "运行")
+            SmallTitle(text = stringResource(R.string.st_group_runtime))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
                 ArrowPreference(
-                    title = "权限与引擎",
+                    title = stringResource(R.string.st_item_permissions_engine),
                     startAction = {
                         Icon(
                             imageVector = NekoIcons.Box,
@@ -495,7 +549,7 @@ private fun SettingsRootScreen(
                     onClick = { onNavigate(SettingsSubRoute.Permissions) },
                 )
                 ArrowPreference(
-                    title = "悬浮窗与语音",
+                    title = stringResource(R.string.st_item_overlay_voice),
                     startAction = {
                         Icon(
                             imageVector = NekoIcons.AppWindow,
@@ -510,7 +564,7 @@ private fun SettingsRootScreen(
                     onClick = { onNavigate(SettingsSubRoute.OverlayVoice) },
                 )
                 ArrowPreference(
-                    title = "日志",
+                    title = stringResource(R.string.st_item_logs),
                     startAction = {
                         Icon(
                             imageVector = NekoIcons.FileText,
@@ -528,14 +582,14 @@ private fun SettingsRootScreen(
         }
 
         item(key = "group_extensions") {
-            SmallTitle(text = "扩展")
+            SmallTitle(text = stringResource(R.string.st_group_extensions))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
                 ArrowPreference(
-                    title = "MCP 服务",
+                    title = stringResource(R.string.st_item_mcp_server),
                     startAction = {
                         Icon(
                             imageVector = NekoIcons.Plug,
@@ -553,14 +607,14 @@ private fun SettingsRootScreen(
         }
 
         item(key = "group_other") {
-            SmallTitle(text = "其他")
+            SmallTitle(text = stringResource(R.string.st_group_other))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
                 ArrowPreference(
-                    title = "关于",
+                    title = stringResource(R.string.st_item_about),
                     startAction = {
                         Icon(
                             imageVector = NekoIcons.Info,

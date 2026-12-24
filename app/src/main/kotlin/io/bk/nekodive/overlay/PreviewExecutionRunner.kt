@@ -3,6 +3,9 @@
 
 package io.bk.nekodive.overlay
 
+import android.content.Context
+import io.bk.nekodive.R
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.ui.kit.components.AgentCapsuleState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +19,7 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 
 class PreviewExecutionRunner(
+    private val context: Context,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) {
     private val runSeq = AtomicLong(0L)
@@ -24,6 +28,11 @@ class PreviewExecutionRunner(
     fun start(screenWidth: Int, screenHeight: Int) {
         val runId = runSeq.incrementAndGet()
         previewJob?.cancel()
+
+        val previewText = AppLocaleManager.string(context, R.string.rt_overlay_preview_text)
+        val labelListening = AppLocaleManager.string(context, R.string.rt_status_listening)
+        val labelWorking = AppLocaleManager.string(context, R.string.rt_status_executing)
+        val labelTakeover = AppLocaleManager.string(context, R.string.rt_status_takeover_short)
 
         val safePoints = listOf(
             Pair(screenWidth * 0.26f, screenHeight * 0.56f),
@@ -39,7 +48,7 @@ class PreviewExecutionRunner(
                 OverlayStateBus.updateReply("", visible = false, streaming = false)
                 OverlayStateBus.updateCapsule(
                     state = AgentCapsuleState.Listening,
-                    label = LABEL_LISTENING,
+                    label = labelListening,
                     visible = true,
                 )
                 delay(LISTENING_DURATION_MS)
@@ -47,7 +56,7 @@ class PreviewExecutionRunner(
                 // Step 2: Working state with concurrent pointer glides/clicks and reply streaming
                 OverlayStateBus.updateCapsule(
                     state = AgentCapsuleState.Working,
-                    label = LABEL_WORKING,
+                    label = labelWorking,
                     visible = true,
                 )
                 OverlayStateBus.updateReply("", visible = true, streaming = true)
@@ -64,10 +73,10 @@ class PreviewExecutionRunner(
 
                     launch {
                         delay(STREAM_START_DELAY_MS)
-                        for (len in 1..PREVIEW_TEXT.length) {
-                            val isStreaming = len < PREVIEW_TEXT.length
+                        for (len in 1..previewText.length) {
+                            val isStreaming = len < previewText.length
                             OverlayStateBus.updateReply(
-                                text = PREVIEW_TEXT.substring(0, len),
+                                text = previewText.substring(0, len),
                                 visible = true,
                                 streaming = isStreaming,
                             )
@@ -84,7 +93,7 @@ class PreviewExecutionRunner(
                 OverlayStateBus.hidePointer()
                 OverlayStateBus.updateCapsule(
                     state = AgentCapsuleState.Takeover,
-                    label = LABEL_TAKEOVER,
+                    label = labelTakeover,
                     visible = true,
                 )
                 delay(TAKEOVER_DURATION_MS)
@@ -110,20 +119,13 @@ class PreviewExecutionRunner(
         OverlayStateBus.updateReply("", visible = false, streaming = false)
         OverlayStateBus.updateCapsule(
             state = AgentCapsuleState.Idle,
-            label = LABEL_IDLE,
+            label = AppLocaleManager.string(context, R.string.rt_status_idle),
             visible = keepCapsuleVisible,
         )
         OverlayStateBus.setPreviewRunning(false)
     }
 
     companion object {
-        const val PREVIEW_TEXT = "请输入文本"
-
-        private const val LABEL_LISTENING = "聆听中"
-        private const val LABEL_WORKING = "执行中"
-        private const val LABEL_TAKEOVER = "需接管"
-        private const val LABEL_IDLE = "等待中"
-
         private const val LISTENING_DURATION_MS = 1200L
         private const val POINTER_INITIAL_SETTLE_MS = 380L
         private const val POINTER_GLIDE_MS = 720L

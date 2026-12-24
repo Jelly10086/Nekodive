@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.bk.nekodive.R
 import io.bk.nekodive.ui.kit.icons.NekoIcons
 import io.bk.nekodive.ui.kit.motion.NekoMotion
 import io.bk.nekodive.ui.kit.theme.NekoTheme
@@ -167,7 +169,7 @@ fun AgentStatusCapsule(
             ) {
                 if (draftState.text.isEmpty()) {
                     Text(
-                        text = "说点什么...",
+                        text = stringResource(R.string.wb_capsule_input_placeholder),
                         color = Color(0x88FFFFFF),
                         fontSize = 13.5.sp,
                         maxLines = 1,
@@ -197,7 +199,7 @@ fun AgentStatusCapsule(
             ) {
                 Icon(
                     imageVector = NekoIcons.X,
-                    contentDescription = "取消",
+                    contentDescription = stringResource(R.string.wb_common_cancel),
                     tint = Color(0xB3FFFFFF),
                     modifier = Modifier.size(16.dp),
                 )
@@ -213,7 +215,7 @@ fun AgentStatusCapsule(
             ) {
                 Icon(
                     imageVector = NekoIcons.Send,
-                    contentDescription = "发送",
+                    contentDescription = stringResource(R.string.wb_common_send),
                     tint = Color.White,
                     modifier = Modifier.size(16.dp),
                 )
@@ -386,7 +388,7 @@ private fun CapsuleActionButton(
             AgentCapsuleState.Idle -> {
                 Icon(
                     imageVector = NekoIcons.PlayTriangle,
-                    contentDescription = "Start",
+                    contentDescription = stringResource(R.string.wb_capsule_start),
                     tint = colors.capsuleWarm,
                     modifier = Modifier
                         .padding(start = 1.dp)
@@ -397,7 +399,7 @@ private fun CapsuleActionButton(
             AgentCapsuleState.Takeover -> {
                 Icon(
                     imageVector = NekoIcons.Hand,
-                    contentDescription = "Takeover",
+                    contentDescription = stringResource(R.string.wb_capsule_takeover),
                     tint = colors.capsuleWarmInk,
                     modifier = Modifier.size(15.dp),
                 )

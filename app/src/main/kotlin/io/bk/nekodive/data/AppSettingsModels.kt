@@ -8,6 +8,7 @@ import io.bk.nekodive.data.provider.ProviderModelTarget
 import io.bk.nekodive.data.provider.ProviderSetting
 import io.bk.nekodive.data.provider.ReasoningEffort
 import io.bk.nekodive.data.provider.SpeedTier
+import io.bk.nekodive.i18n.AppLanguage
 import io.bk.nekodive.ui.kit.theme.AppearanceSettings
 import kotlinx.serialization.Serializable
 
@@ -63,6 +64,8 @@ data class EngineSettings(
 )
 
 data class AppSettings(
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val keepScreenOnWhileRunning: Boolean = true,
     val appearance: AppearanceSettings = AppearanceSettings(),
     val engine: EngineSettings = EngineSettings(),
     val overlayVoice: OverlayVoiceSettings = OverlayVoiceSettings(),
@@ -76,18 +79,18 @@ data class AppSettings(
 ) {
     fun selectedProvider(): ProviderSetting? = providers.firstOrNull { it.id == selectedProviderId }
 
-    /** 服务商与模型都启用时才视为可用；发送、选择器与状态展示共用这一判定。 */
+    /** Target is usable only when both provider and model are enabled; shared by send, picker, and status UI. */
     fun selectedTarget(): ProviderModelTarget? {
         val provider = selectedProvider()?.takeIf(ProviderSetting::isEnabled) ?: return null
         val model = provider.enabledModel(selectedModelId) ?: return null
         return ProviderModelTarget(provider, model)
     }
 
-    /** 当前模型实际生效的推理档位。 */
+    /** Effective reasoning effort normalized for the active model. */
     fun effectiveReasoningEffort(): ReasoningEffort =
         selectedTarget()?.model?.normalizeEffort(reasoningEffort) ?: ReasoningEffort.DEFAULT
 
-    /** 当前模型实际生效的加速档位，仅 OpenAI 模型生效。 */
+    /** Effective speed tier for the active model; applies only to OpenAI models. */
     fun effectiveSpeedTier(): SpeedTier {
         val target = selectedTarget() ?: return SpeedTier.STANDARD
         if (!target.isOpenAiModel) return SpeedTier.STANDARD

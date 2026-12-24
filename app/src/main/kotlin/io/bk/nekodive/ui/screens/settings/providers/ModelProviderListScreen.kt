@@ -34,11 +34,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.data.provider.ProviderSetting
@@ -76,6 +80,7 @@ fun ModelProviderListScreen(
     onCreateProvider: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
     val providers = settings.providers
     var searchQuery by remember { mutableStateOf("") }
     var showDisabled by rememberSaveable { mutableStateOf(false) }
@@ -91,6 +96,7 @@ fun ModelProviderListScreen(
         providers.filter { provider ->
             val protocol = provider.effectiveProtocol
             provider.name.contains(query, ignoreCase = true) ||
+                provider.displayName(context).contains(query, ignoreCase = true) ||
                 provider.baseUrl.contains(query, ignoreCase = true) ||
                 protocol.displayName.contains(query, ignoreCase = true) ||
                 protocol.shortLabel.contains(query, ignoreCase = true)
@@ -122,13 +128,13 @@ fun ModelProviderListScreen(
     }
 
     NekoScaffoldPage(
-        title = "模型提供商",
+        title = stringResource(R.string.st_item_model_providers),
         onBack = { if (reordering) reordering = false else onBack() },
         actions = {
             if (providers.size > 1 && (reordering || !isSearching)) {
                 NekoTopBarActionButton(
                     icon = if (reordering) MiuixIcons.Symbol.Ok else MiuixIcons.Symbol.Sort1,
-                    contentDescription = if (reordering) "完成排序" else "排序",
+                    contentDescription = stringResource(if (reordering) R.string.st_prov_done_reorder else R.string.st_prov_reorder),
                     onClick = { if (reordering) reordering = false else enterReorder() },
                 )
             }
@@ -138,12 +144,13 @@ fun ModelProviderListScreen(
             GlassDialog(
                 show = target != null,
                 backdrop = backdrop,
-                title = "移除提供商",
-                summary = "将一并删除「${target?.name.orEmpty()}」的模型与凭据，无法撤销。",
+                title = stringResource(R.string.st_prov_remove_title),
+                summary = stringResource(R.string.st_prov_remove_summary, target?.displayName(context).orEmpty()),
                 onDismissRequest = { pendingDelete = null },
             ) {
                 NekoGlassDialogActions(
-                    confirmText = "移除",
+                    cancelText = stringResource(R.string.st_cancel),
+                    confirmText = stringResource(R.string.st_remove),
                     destructive = true,
                     onCancel = { pendingDelete = null },
                     onConfirm = {
@@ -170,16 +177,16 @@ fun ModelProviderListScreen(
                         onSearch = {},
                         expanded = false,
                         onExpandedChange = {},
-                        label = "搜索提供商",
+                        label = stringResource(R.string.st_prov_search_label),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp)
                             .padding(bottom = 4.dp),
                     )
-                    ProviderSection(title = "新增提供商") {
+                    ProviderSection(title = stringResource(R.string.st_prov_add_section)) {
                         ArrowPreference(
-                            title = "添加自定义提供商",
-                            summary = "自定义地址与协议",
+                            title = stringResource(R.string.st_prov_add_custom_title),
+                            summary = stringResource(R.string.st_prov_add_custom_summary),
                             startAction = {
                                 Icon(
                                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
@@ -199,7 +206,9 @@ fun ModelProviderListScreen(
 
         if (!reordering && primary.isEmpty() && (isSearching || providers.isEmpty())) {
             item(key = "list_empty") {
-                ProviderSection(title = if (isSearching) "搜索结果" else "已配置") {
+                ProviderSection(
+                    title = stringResource(if (isSearching) R.string.st_prov_search_results else R.string.st_prov_configured),
+                ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -207,7 +216,7 @@ fun ModelProviderListScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = if (providers.isEmpty()) "暂无提供商" else "无匹配结果",
+                            text = stringResource(if (providers.isEmpty()) R.string.st_prov_empty else R.string.st_no_matches),
                             style = MiuixTheme.textStyles.body2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -220,9 +229,9 @@ fun ModelProviderListScreen(
         if (primary.isNotEmpty()) {
             item(key = "primary_section") {
                 val title = when {
-                    reordering -> "调整顺序"
-                    isSearching -> "搜索结果 (${primary.size})"
-                    else -> "已启用 (${primary.size})"
+                    reordering -> stringResource(R.string.st_prov_reorder_section)
+                    isSearching -> stringResource(R.string.st_prov_search_results_count, primary.size)
+                    else -> stringResource(R.string.st_prov_enabled_count, primary.size)
                 }
                 ProviderSection(title = title) {
                     primary.forEachIndexed { index, provider ->
@@ -246,7 +255,7 @@ fun ModelProviderListScreen(
         if (!reordering && !isSearching && disabledProviders.isNotEmpty()) {
             item(key = "disabled_header") {
                 CollapsibleHeader(
-                    text = "未启用 (${disabledProviders.size})",
+                    text = stringResource(R.string.st_prov_disabled_count, disabledProviders.size),
                     collapsible = enabledProviders.isNotEmpty(),
                     expanded = disabledExpanded,
                     onToggle = { showDisabled = !showDisabled },
@@ -316,7 +325,7 @@ private fun CollapsibleHeader(
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
-                contentDescription = if (expanded) "收起" else "展开",
+                contentDescription = stringResource(if (expanded) R.string.st_collapse else R.string.st_expand),
                 modifier = Modifier
                     .size(14.dp)
                     .graphicsLayer { rotationZ = rotation },
@@ -340,13 +349,17 @@ private fun ProviderRow(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scheme = MiuixTheme.colorScheme
     val protocol = provider.effectiveProtocol
+    val modelCountLabel = pluralStringResource(R.plurals.st_prov_model_count, provider.models.size, provider.models.size)
+    val multiProtocolLabel = stringResource(R.string.st_prov_multi_protocol)
+    val disabledLabel = stringResource(R.string.st_disabled_tag)
     val subtitle = listOfNotNull(
         protocol.listLabel,
-        "${provider.models.size} 个模型",
-        "多协议".takeIf { provider.hasModelProtocolOverrides },
-        "已停用".takeIf { !provider.isEnabled },
+        modelCountLabel,
+        multiProtocolLabel.takeIf { provider.hasModelProtocolOverrides },
+        disabledLabel.takeIf { !provider.isEnabled },
     ).joinToString("  ")
 
     BasicComponent(
@@ -360,7 +373,7 @@ private fun ProviderRow(
                 IconButton(onClick = onMoveUp, enabled = canMoveUp) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.CollapseList),
-                        contentDescription = "上移",
+                        contentDescription = stringResource(R.string.st_prov_move_up),
                         modifier = Modifier.size(20.dp),
                         tint = if (canMoveUp) scheme.onSurfaceVariantActions else scheme.disabledOnSecondaryVariant,
                     )
@@ -368,7 +381,7 @@ private fun ProviderRow(
                 IconButton(onClick = onMoveDown, enabled = canMoveDown) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
-                        contentDescription = "下移",
+                        contentDescription = stringResource(R.string.st_prov_move_down),
                         modifier = Modifier.size(20.dp),
                         tint = if (canMoveDown) scheme.onSurfaceVariantActions else scheme.disabledOnSecondaryVariant,
                     )
@@ -384,7 +397,7 @@ private fun ProviderRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = provider.name,
+                text = provider.displayName(context),
                 fontSize = MiuixTheme.textStyles.headline1.fontSize,
                 fontWeight = FontWeight.Medium,
                 color = if (!reordering && isSelected) scheme.primary else scheme.onSurface,
@@ -394,12 +407,12 @@ private fun ProviderRow(
             )
             if (!reordering && isSelected) {
                 Spacer(modifier = Modifier.width(6.dp))
-                TagChip(text = "当前", tone = TagChipTone.Emphasized)
+                TagChip(text = stringResource(R.string.st_current_tag), tone = TagChipTone.Emphasized)
             }
         }
         if (!reordering) {
             Text(
-                text = provider.effectiveBaseUrl.ifBlank { "未设置接口地址" },
+                text = provider.effectiveBaseUrl.ifBlank { stringResource(R.string.st_prov_no_base_url) },
                 style = MiuixTheme.textStyles.body2,
                 color = scheme.onSurfaceVariantSummary,
                 maxLines = 1,

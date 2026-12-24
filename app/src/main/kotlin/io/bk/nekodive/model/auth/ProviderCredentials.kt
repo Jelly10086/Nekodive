@@ -3,17 +3,19 @@
 
 package io.bk.nekodive.model.auth
 
+import io.bk.nekodive.R
 import io.bk.nekodive.data.CredentialStorage
 import io.bk.nekodive.data.provider.ProviderAuthMode
 import io.bk.nekodive.data.provider.ProviderSetting
+import io.bk.nekodive.i18n.AppLocaleManager
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * 服务商凭据中心：API Key 与账号令牌统一加密保存在 [CredentialStorage]，
- * 请求前按需刷新账号令牌，同一服务商的刷新互斥执行。
+ * Provider credential store: encrypts API keys and account tokens in [CredentialStorage]
+ * and refreshes account tokens on demand with per-provider mutual exclusion.
  */
 class ProviderCredentials internal constructor(
     private val storage: CredentialStorage,
@@ -44,7 +46,7 @@ class ProviderCredentials internal constructor(
         return credential.summary()
     }
 
-    /** 清除本地令牌并尝试远端撤销，返回值含义同 [ProviderOAuthClient.revoke]。 */
+    /** Clears local tokens and attempts remote revocation; return value matches [ProviderOAuthClient.revoke]. */
     suspend fun disconnect(providerId: String): Boolean? {
         val credential = lockFor(providerId).withLock {
             readAccount(providerId).also { storage.delete(accountKey(providerId)) }
@@ -53,12 +55,19 @@ class ProviderCredentials internal constructor(
     }
 
     /**
-     * 返回可用的访问令牌。即将过期或被服务端以 401 拒绝（[rejectedToken]）时先刷新。
+     * Returns a usable access token, refreshing first if it is expiring soon or was rejected with 401 ([rejectedToken]).
      */
     suspend fun accessToken(provider: ProviderSetting, rejectedToken: String? = null): AccountToken =
         lockFor(provider.id).withLock {
             val current = readAccount(provider.id)?.takeIf { it.authMode == provider.authMode }
-                ?: throw ProviderAuthException("oauth_not_logged_in", "请先登录 ${provider.name} 账号")
+                ?: throw ProviderAuthException(
+                    "oauth_not_logged_in",
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_model_err_sign_in_required,
+                        "Please sign in to your %1\$s account first",
+                        provider.name,
+                    ),
+                )
             val rejected = rejectedToken != null && rejectedToken == current.accessToken
             val expiresSoon = current.expiresAt <= System.currentTimeMillis() + REFRESH_MARGIN_MS
             val credential = if (rejected || expiresSoon || current.accessToken.isBlank()) {
@@ -74,7 +83,13 @@ class ProviderCredentials internal constructor(
                 current
             }
             if (!credential.planEnabled) {
-                throw ProviderAuthException("oauth_plan_disabled", "当前账号未开通对应订阅，请更换账号")
+                throw ProviderAuthException(
+                    "oauth_plan_disabled",
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_oauth_plan_disabled,
+                        "This account does not have the required subscription plan. Please switch accounts.",
+                    ),
+                )
             }
             AccountToken(credential.accessToken, credential.accountId)
         }

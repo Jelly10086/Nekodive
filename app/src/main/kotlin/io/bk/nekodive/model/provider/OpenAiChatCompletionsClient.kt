@@ -3,7 +3,9 @@
 
 package io.bk.nekodive.model.provider
 
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.ReasoningEffort
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.AgentToolCatalog
 import io.bk.nekodive.model.ModelTurnRequest
 import io.bk.nekodive.model.ModelTurnResult
@@ -45,7 +47,17 @@ internal class OpenAiChatCompletionsClient(
                 val root = runCatching { ProviderJson.parseToJsonElement(payload).jsonObject }.getOrNull()
                     ?: return@readServerSentEvents
                 root["error"].asObject()?.let { error ->
-                    throw ProviderRequestException("模型返回错误：${error.str("message") ?: "未知错误"}")
+                    val detail = error.str("message") ?: AppLocaleManager.stringOrFallback(
+                        R.string.rt_model_err_unknown,
+                        "Unknown error",
+                    )
+                    throw ProviderRequestException(
+                        AppLocaleManager.stringOrFallback(
+                            R.string.rt_model_err_stream,
+                            "Model returned an error: %1\$s",
+                            detail,
+                        ),
+                    )
                 }
                 root["usage"].asObject()?.let { usage ->
                     usage.int("prompt_tokens")?.let { acc.inputTokens = it }
@@ -167,7 +179,7 @@ internal class OpenAiChatCompletionsClient(
         }
     }
 
-    /** 默认档位不传参数交给服务端决定；OpenRouter 使用对象形式，其余兼容接口使用 `reasoning_effort`。 */
+    /** Omits reasoning parameters on default tier; uses object syntax for OpenRouter and `reasoning_effort` elsewhere. */
     private fun kotlinx.serialization.json.JsonObjectBuilder.applyReasoning(request: ModelTurnRequest, baseUrl: String) {
         val model = request.target.model
         if (!model.supportsReasoning) return

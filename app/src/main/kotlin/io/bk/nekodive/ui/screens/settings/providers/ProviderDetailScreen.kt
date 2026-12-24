@@ -38,10 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.data.provider.ProviderAuthMode
@@ -87,10 +89,8 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
-private val DETAIL_TABS = listOf("配置", "模型")
-
 /**
- * 服务商详情：配置页与模型页。[providerId] 为 `null` 时进入新建流程，只显示配置页。
+ * Provider detail screen with Config and Models tabs. When [providerId] is `null`, opens the creation flow with only the Config tab.
  */
 @Composable
 fun ProviderDetailScreen(
@@ -107,14 +107,19 @@ fun ProviderDetailScreen(
         LaunchedEffect(providerId) { onBack() }
         return
     }
+    val context = LocalContext.current
     val provider = existing ?: remember { ProviderConfigDraft.blank() }
     val isNew = existing == null
+    val detailTabs = listOf(
+        stringResource(R.string.st_prov_tab_config),
+        stringResource(R.string.st_prov_tab_models),
+    )
     val scope = rememberCoroutineScope()
     val surfaceColor = MiuixTheme.colorScheme.surface
     val pageBackdrop = rememberNekoGlassBackdrop(surfaceColor)
     val sceneBackdrop = rememberDemandNekoBackdrop(surfaceColor)
     val sheetBackdrop = LocalNekoGlassBackdrop.current ?: sceneBackdrop
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { if (isNew) 1 else DETAIL_TABS.size })
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { if (isNew) 1 else detailTabs.size })
     val configListState = rememberLazyListState()
     val modelsListState = rememberLazyListState()
     val configScrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
@@ -140,7 +145,7 @@ fun ProviderDetailScreen(
             popupHost = { MiuixPopupHost() },
             topBar = {
                 NekoAdaptiveTopAppBar(
-                    title = if (isNew) "新建提供商" else provider.name,
+                    title = if (isNew) stringResource(R.string.st_prov_new_title) else provider.displayName(context),
                     backdrop = if (isTopBarGlassActive) pageBackdrop else null,
                     scrollBehavior = activeScrollBehavior,
                     isContentScrolled = isContentScrolled,
@@ -148,7 +153,7 @@ fun ProviderDetailScreen(
                     bottomContent = {
                         if (!isNew) {
                             GlassSegmentedTabRow(
-                                tabs = DETAIL_TABS,
+                                tabs = detailTabs,
                                 selectedIndex = pagerState.targetPage,
                                 onSelect = { index -> scope.launch { pagerState.springAnimateToPage(index) } },
                                 backdrop = pageBackdrop,
@@ -269,6 +274,7 @@ private fun ProviderConfigTab(
 
     val loginController = remember(provider.id) {
         ProviderLoginController(
+            context = context,
             providerId = provider.id,
             scope = scope,
             settingsRepository = settingsRepository,
@@ -290,41 +296,46 @@ private fun ProviderConfigTab(
     }
 
     val onSave: () -> Unit = save@{
-        draft.validate()?.let {
-            status = "失败：$it" to true
+        draft.validate(context)?.let {
+            status = context.getString(R.string.st_failed_with_reason, it) to true
             return@save
         }
         val built = buildProvider()
         if (isNew) {
             val created = settingsRepository.addProvider(built)
             persistApiKey(created.id)
-            status = "已创建" to false
+            status = context.getString(R.string.st_prov_created) to false
             onCreated(created.id)
         } else {
             settingsRepository.updateProvider(built)
             persistApiKey(built.id)
             if (built.isEnabled) settingsRepository.selectProvider(built.id)
-            status = (if (built.isEnabled) "已保存" else "已保存（未启用）") to false
+            status = context.getString(
+                if (built.isEnabled) R.string.st_saved else R.string.st_prov_saved_disabled,
+            ) to false
         }
     }
 
     val onTest: () -> Unit = test@{
-        draft.validate()?.let {
-            testStatus = "失败：$it" to true
+        draft.validate(context)?.let {
+            testStatus = context.getString(R.string.st_failed_with_reason, it) to true
             return@test
         }
         scope.launch {
             working = true
-            testStatus = "测试中" to false
+            testStatus = context.getString(R.string.st_prov_testing) to false
             try {
                 val target = buildProvider()
-                // 草稿中的 API Key 只用于本次测试，不会覆盖已保存的值。
+                // The draft API key is used only for this test and does not overwrite the saved key.
                 val apiKey = draft.apiKey.trim().takeUnless { target.authMode.isAccount }
                 testStatus = modelClient.testConnection(target, apiKey) to false
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                testStatus = "失败：${error.message ?: error.javaClass.simpleName}" to true
+                testStatus = context.getString(
+                    R.string.st_failed_with_reason,
+                    error.message ?: error.javaClass.simpleName,
+                ) to true
             } finally {
                 working = false
             }
@@ -333,7 +344,7 @@ private fun ProviderConfigTab(
 
     ProviderLazyColumn(listState, scrollBehavior, sidePadding, topPadding) {
         item(key = "connection_fields") {
-            ProviderSection(title = "连接配置") {
+            ProviderSection(title = stringResource(R.string.st_prov_section_connection)) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -341,7 +352,7 @@ private fun ProviderConfigTab(
                     ProviderTextField(
                         value = draft.name,
                         onValueChange = { draft = draft.copy(name = it) },
-                        label = "名称",
+                        label = stringResource(R.string.st_prov_field_name),
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -359,11 +370,11 @@ private fun ProviderConfigTab(
         }
 
         item(key = "protocol_auth") {
-            ProviderSection(title = "协议与认证") {
+            ProviderSection(title = stringResource(R.string.st_prov_section_protocol_auth)) {
                 if (!draft.isAccount) {
                     GlassDropdownPreference(
-                        title = "协议",
-                        summary = draft.protocol.summary,
+                        title = stringResource(R.string.st_prov_protocol),
+                        summary = draft.protocol.localizedSummary(context),
                         items = protocolOptions.map { it.displayName },
                         selectedIndex = protocolOptions.indexOf(draft.protocol).coerceAtLeast(0),
                         backdrop = null,
@@ -377,8 +388,11 @@ private fun ProviderConfigTab(
                 }
                 if (accountMode != null) {
                     GlassDropdownPreference(
-                        title = "认证方式",
-                        items = listOf("API Key", "账号登录"),
+                        title = stringResource(R.string.st_prov_auth_mode),
+                        items = listOf(
+                            stringResource(R.string.st_prov_auth_api_key),
+                            stringResource(R.string.st_prov_auth_account),
+                        ),
                         selectedIndex = if (draft.isAccount) 1 else 0,
                         backdrop = null,
                         enabled = !busy,
@@ -397,8 +411,8 @@ private fun ProviderConfigTab(
                         },
                         onManageUsage = { browserError = openExternalLink(context, OAuthEndpoints.CODEX_USAGE_URL) },
                         onLogin = {
-                            draft.validate()?.let { message ->
-                                status = "失败：$message" to true
+                            draft.validate(context)?.let { message ->
+                                status = context.getString(R.string.st_failed_with_reason, message) to true
                                 return@ProviderAccountControls
                             }
                             loginController.login(buildProvider())
@@ -408,7 +422,7 @@ private fun ProviderConfigTab(
                     )
                 }
                 BasicComponent(
-                    title = "测试连接",
+                    title = stringResource(R.string.st_prov_test_connection),
                     summary = testStatus?.first,
                     enabled = !busy,
                     onClick = onTest,
@@ -437,19 +451,19 @@ private fun ProviderConfigTab(
         }
 
         item(key = "preferences") {
-            ProviderSection(title = "状态") {
+            ProviderSection(title = stringResource(R.string.st_prov_section_status)) {
                 SwitchPreference(
-                    title = "启用",
+                    title = stringResource(R.string.st_enable),
                     checked = draft.isEnabled,
                     enabled = !busy,
                     onCheckedChange = { draft = draft.copy(isEnabled = it) },
                 )
             }
-            SmallTitle(text = "系统提示词")
+            SmallTitle(text = stringResource(R.string.st_prov_section_system_prompt))
             ProviderTextField(
                 value = draft.systemPrompt,
                 onValueChange = { draft = draft.copy(systemPrompt = it) },
-                label = "留空使用默认提示词",
+                label = stringResource(R.string.st_prov_system_prompt_hint),
                 minLines = 4,
                 maxLines = 10,
                 enabled = !busy,
@@ -469,7 +483,7 @@ private fun ProviderConfigTab(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 TextButton(
-                    text = if (isNew) "创建" else "保存",
+                    text = stringResource(if (isNew) R.string.st_create else R.string.st_save),
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -478,7 +492,9 @@ private fun ProviderConfigTab(
                 if (!isNew) {
                     Spacer(modifier = Modifier.height(12.dp))
                     TextButton(
-                        text = if (provider.isBuiltIn) "恢复默认" else "移除提供商",
+                        text = stringResource(
+                            if (provider.isBuiltIn) R.string.st_prov_reset_defaults else R.string.st_prov_remove_title,
+                        ),
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
@@ -488,17 +504,22 @@ private fun ProviderConfigTab(
                                 GlassDialog(
                                     show = show,
                                     backdrop = backdrop,
-                                    title = if (provider.isBuiltIn) "恢复默认" else "移除提供商",
+                                    title = stringResource(
+                                        if (provider.isBuiltIn) R.string.st_prov_reset_defaults else R.string.st_prov_remove_title,
+                                    ),
                                     summary = if (provider.isBuiltIn) {
-                                        "将「${provider.name}」的连接配置恢复为默认值，保留模型列表。"
+                                        stringResource(R.string.st_prov_reset_summary, provider.displayName(context))
                                     } else {
-                                        "将一并删除「${provider.name}」的模型与凭据，无法撤销。"
+                                        stringResource(R.string.st_prov_remove_summary, provider.displayName(context))
                                     },
                                     onDismissRequest = { show = false },
                                     onDismissFinished = { onShowDialog(null) },
                                 ) {
                                     NekoGlassDialogActions(
-                                        confirmText = if (provider.isBuiltIn) "恢复" else "移除",
+                                        cancelText = stringResource(R.string.st_cancel),
+                                        confirmText = stringResource(
+                                            if (provider.isBuiltIn) R.string.st_restore else R.string.st_remove,
+                                        ),
                                         destructive = true,
                                         onCancel = { show = false },
                                         onConfirm = {
@@ -507,7 +528,7 @@ private fun ProviderConfigTab(
                                                 settingsRepository.resetBuiltIn(provider.id)?.let { reset ->
                                                     draft = ProviderConfigDraft.from(reset, credentials.apiKey(reset.id))
                                                 }
-                                                status = "已恢复默认配置" to false
+                                                status = context.getString(R.string.st_prov_reset_done) to false
                                             } else {
                                                 settingsRepository.deleteProvider(provider.id)
                                                 credentials.forget(provider.id)
@@ -556,7 +577,11 @@ private fun ConnectionFields(
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = if (preview != null) "POST $preview" else "例如 ${draft.protocol.placeholderBaseUrl}",
+                text = if (preview != null) {
+                    "POST $preview"
+                } else {
+                    stringResource(R.string.st_prov_example_base_url, draft.protocol.placeholderBaseUrl)
+                },
                 style = MiuixTheme.textStyles.footnote2.copy(fontFamily = if (preview != null) FontFamily.Monospace else null),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -565,7 +590,7 @@ private fun ConnectionFields(
         ProviderTextField(
             value = draft.apiKey,
             onValueChange = { onDraftChange(draft.copy(apiKey = it)) },
-            label = "API Key",
+            label = stringResource(R.string.st_prov_auth_api_key),
             enabled = enabled,
             masked = !apiKeyVisible,
             trailingIcon = {
@@ -575,7 +600,7 @@ private fun ConnectionFields(
                 ) {
                     Icon(
                         painter = rememberSymbolPainter(if (apiKeyVisible) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide),
-                        contentDescription = if (apiKeyVisible) "隐藏" else "显示",
+                        contentDescription = stringResource(if (apiKeyVisible) R.string.st_hide else R.string.st_show),
                     )
                 }
             },
@@ -615,23 +640,25 @@ private fun ProviderAccountControls(
     val prompt = state.prompt
     val loggedIn = account != null && !account.needsReauthentication
     val brand = if (state.authMode == ProviderAuthMode.XAI_GROK) "Grok" else "ChatGPT"
-    val title = account?.email ?: account?.displayName ?: "$brand 账号"
-    val summary = browserError ?: state.message ?: when (state.phase) {
-        LoginPhase.Loading -> "正在读取登录状态"
-        LoginPhase.Authorizing -> if (prompt == null) "正在准备授权" else "请在浏览器中完成授权"
-        LoginPhase.SyncingModels -> "正在同步模型"
-        LoginPhase.Disconnecting -> "正在退出登录"
-        LoginPhase.Idle -> when {
-            account == null -> if (state.authMode == ProviderAuthMode.XAI_GROK) {
-                "通过设备验证码登录"
-            } else {
-                "通过浏览器登录"
+    val title = account?.email ?: account?.displayName ?: stringResource(R.string.st_prov_account_title, brand)
+    val summary = browserError ?: state.message ?: stringResource(
+        when (state.phase) {
+            LoginPhase.Loading -> R.string.st_prov_account_loading
+            LoginPhase.Authorizing -> if (prompt == null) R.string.st_prov_account_preparing else R.string.st_prov_account_complete_in_browser
+            LoginPhase.SyncingModels -> R.string.st_prov_account_syncing_models
+            LoginPhase.Disconnecting -> R.string.st_prov_account_signing_out
+            LoginPhase.Idle -> when {
+                account == null -> if (state.authMode == ProviderAuthMode.XAI_GROK) {
+                    R.string.st_prov_account_sign_in_device_code
+                } else {
+                    R.string.st_prov_account_sign_in_browser
+                }
+                account.needsReauthentication -> R.string.st_prov_account_expired
+                !account.planEnabled -> R.string.st_prov_account_no_plan
+                else -> R.string.st_prov_account_signed_in
             }
-            account.needsReauthentication -> "登录已失效，请重新登录"
-            !account.planEnabled -> "当前账号未开通对应订阅"
-            else -> "已登录"
-        }
-    }
+        },
+    )
     BasicComponent(title = title, summary = summary)
     Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
         prompt?.userCode?.let { code ->
@@ -649,25 +676,47 @@ private fun ProviderAccountControls(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (state.isBusy) {
                 if (prompt != null) {
-                    TextButton(text = "打开浏览器", onClick = onOpenBrowser, modifier = Modifier.weight(1f))
+                    TextButton(
+                        text = stringResource(R.string.st_prov_account_open_browser),
+                        onClick = onOpenBrowser,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 if (state.phase == LoginPhase.Authorizing || state.phase == LoginPhase.SyncingModels) {
-                    TextButton(text = "取消", onClick = onCancel, modifier = Modifier.weight(1f))
+                    TextButton(
+                        text = stringResource(R.string.st_cancel),
+                        onClick = onCancel,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             } else {
                 if (!loggedIn || !account.planEnabled) {
                     TextButton(
-                        text = if (loggedIn) "重新授权" else "使用 $brand 登录",
+                        text = if (loggedIn) {
+                            stringResource(R.string.st_prov_account_reauthorize)
+                        } else {
+                            stringResource(R.string.st_prov_account_sign_in_with, brand)
+                        },
                         enabled = enabled,
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                         onClick = onLogin,
                         modifier = Modifier.weight(1f),
                     )
                 } else if (state.authMode == ProviderAuthMode.OPENAI_CHATGPT) {
-                    TextButton(text = "管理用量", enabled = enabled, onClick = onManageUsage, modifier = Modifier.weight(1f))
+                    TextButton(
+                        text = stringResource(R.string.st_prov_account_manage_usage),
+                        enabled = enabled,
+                        onClick = onManageUsage,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
                 if (loggedIn) {
-                    TextButton(text = "退出登录", enabled = enabled, onClick = onDisconnect, modifier = Modifier.weight(1f))
+                    TextButton(
+                        text = stringResource(R.string.st_prov_account_sign_out),
+                        enabled = enabled,
+                        onClick = onDisconnect,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
@@ -678,7 +727,7 @@ internal fun openExternalLink(context: Context, url: String): String? = try {
     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     null
 } catch (_: ActivityNotFoundException) {
-    "未找到可用的浏览器"
+    context.getString(R.string.st_prov_error_no_browser)
 } catch (_: SecurityException) {
-    "无法打开浏览器"
+    context.getString(R.string.st_prov_error_cannot_open_browser)
 }

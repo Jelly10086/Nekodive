@@ -4,6 +4,7 @@
 package io.bk.nekodive.model.provider
 
 import android.util.Log
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.AccountProfile
 import io.bk.nekodive.data.provider.ApiProtocol
 import io.bk.nekodive.data.provider.BuiltinProviders
@@ -13,6 +14,7 @@ import io.bk.nekodive.data.provider.ProviderBrands
 import io.bk.nekodive.data.provider.ProviderModel
 import io.bk.nekodive.data.provider.ProviderSetting
 import io.bk.nekodive.data.provider.ReasoningEffort
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.skydive.SkydiveModels
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -26,7 +28,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import java.util.UUID
 
-/** 拉取服务商远端模型目录并归一化为 [ProviderModel]。 */
+/** Fetches remote provider model catalogs and normalizes entries into [ProviderModel]. */
 class RemoteModelFetcher internal constructor(
     private val transport: ProviderTransport,
 ) {
@@ -41,14 +43,19 @@ class RemoteModelFetcher internal constructor(
                 ApiProtocol.ANTHROPIC_MESSAGES -> fetchAnthropic(provider, apiKeyOverride)
                 ApiProtocol.GEMINI_GENERATE_CONTENT -> fetchGemini(provider, apiKeyOverride)
                 ApiProtocol.GEMINI_VERTEX_AI ->
-                    throw ProviderRequestException("Vertex AI 不提供模型目录，请在模型页手动添加模型")
+                    throw ProviderRequestException(
+                        AppLocaleManager.stringOrFallback(
+                            R.string.rt_provider_vertex_no_catalog,
+                            "Vertex AI does not provide a model catalog. Add models manually on the Models tab.",
+                        ),
+                    )
             }
         }
         return ModelPresets.enrich(ProviderBrands.resolve(provider), models)
             .distinctBy { it.modelId.lowercase() }
     }
 
-    /** Vertex AI 无模型目录，使用 countTokens 校验项目、区域与凭据。 */
+    /** Vertex AI does not expose a model catalog; validate project, region, and credentials via countTokens. */
     suspend fun testVertex(provider: ProviderSetting, model: ProviderModel, apiKeyOverride: String? = null): Int {
         ProviderUrls.validateVertex(provider.baseUrl, provider.vertexProject, provider.vertexLocation)
             ?.let { throw ProviderRequestException(it) }
@@ -80,7 +87,12 @@ class RemoteModelFetcher internal constructor(
             .get()
             .build()
         val root = execute(provider, ApiProtocol.OPENAI_CHAT_COMPLETIONS, baseUrl, request, apiKeyOverride)
-        val data = root["data"] as? JsonArray ?: throw ProviderRequestException("服务商模型目录缺少 data 列表")
+        val data = root["data"] as? JsonArray ?: throw ProviderRequestException(
+            AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_catalog_missing_data,
+                "Provider model catalog is missing the data list",
+            ),
+        )
         return data.mapNotNull { it.asObject()?.toOpenAiModel() }.filter(::isChatModel)
     }
 
@@ -90,7 +102,12 @@ class RemoteModelFetcher internal constructor(
             .build()
         val request = Request.Builder().url(url).header("Accept", "application/json").get().build()
         val root = execute(provider, ApiProtocol.OPENAI_RESPONSES, provider.effectiveBaseUrl, request, null)
-        val entries = root["models"] as? JsonArray ?: throw ProviderRequestException("ChatGPT 模型目录格式无效")
+        val entries = root["models"] as? JsonArray ?: throw ProviderRequestException(
+            AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_catalog_invalid_chatgpt,
+                "Invalid ChatGPT model catalog format",
+            ),
+        )
         val hiddenSlugs = ArrayList<String>()
         val fetched = entries.mapIndexedNotNull { index, element ->
             val item = element.asObject() ?: return@mapIndexedNotNull null
@@ -139,7 +156,12 @@ class RemoteModelFetcher internal constructor(
             if (failure.status != 404 || fallback == null) throw failure
             return fetchOpenAiStyle(provider.copy(protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS), fallback, apiKeyOverride)
         }
-        val data = root["data"] as? JsonArray ?: throw ProviderRequestException("Anthropic 模型目录缺少 data 列表")
+        val data = root["data"] as? JsonArray ?: throw ProviderRequestException(
+            AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_catalog_missing_anthropic,
+                "Anthropic model catalog is missing the data list",
+            ),
+        )
         return data.mapNotNull { element ->
             val item = element.asObject() ?: return@mapNotNull null
             val id = item.str("id")?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
@@ -159,7 +181,12 @@ class RemoteModelFetcher internal constructor(
             .get()
             .build()
         val root = execute(provider, ApiProtocol.GEMINI_GENERATE_CONTENT, provider.baseUrl, request, apiKeyOverride)
-        val models = root["models"] as? JsonArray ?: throw ProviderRequestException("Gemini 模型目录缺少 models 列表")
+        val models = root["models"] as? JsonArray ?: throw ProviderRequestException(
+            AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_catalog_missing_gemini,
+                "Gemini model catalog is missing the models list",
+            ),
+        )
         return models.mapNotNull { element ->
             val item = element.asObject() ?: return@mapNotNull null
             val methods = (item["supportedGenerationMethods"] as? JsonArray)
@@ -278,7 +305,7 @@ class RemoteModelFetcher internal constructor(
         // Use a stable high semver for the catalog query so newer account models are not filtered out by an early 0.x app version.
         const val CODEX_MODELS_CLIENT_VERSION = "4.0.2"
 
-        /** `/models` 常混入语音、向量、图像与视频等无法参与工具调用循环的模型。 */
+        /** `/models` often includes speech, embedding, image, and video models that cannot participate in tool-calling turns. */
         val NON_CHAT_MARKERS = listOf(
             "asr", "whisper", "paraformer", "sensevoice",
             "tts", "speech", "voice", "cosyvoice", "sambert",

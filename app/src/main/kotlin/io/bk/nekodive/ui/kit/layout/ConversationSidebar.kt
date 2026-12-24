@@ -40,8 +40,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -137,7 +139,7 @@ fun ConversationSidebar(
             ) {
                 Icon(
                     imageVector = NekoIcons.PanelLeft,
-                    contentDescription = "收起侧边栏",
+                    contentDescription = stringResource(R.string.wb_sidebar_collapse),
                     tint = scheme.onSurface,
                     modifier = Modifier.size(20.dp),
                 )
@@ -164,11 +166,12 @@ fun ConversationSidebar(
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = "新建会话",
+                text = stringResource(R.string.wb_sidebar_new_chat),
                 color = scheme.onSurface,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -183,10 +186,13 @@ fun ConversationSidebar(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = if (showArchived) "已归档" else "对话",
+                text = stringResource(
+                    if (showArchived) R.string.wb_sidebar_section_archived else R.string.wb_sidebar_section_chats,
+                ),
                 color = scheme.onSurfaceVariantActions,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
+                maxLines = 1,
             )
             if (showArchived || archivedCount > 0) {
                 Box(
@@ -199,10 +205,15 @@ fun ConversationSidebar(
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
                     Text(
-                        text = if (showArchived) "返回对话" else "已归档 $archivedCount",
+                        text = if (showArchived) {
+                            stringResource(R.string.wb_sidebar_back_to_chats)
+                        } else {
+                            stringResource(R.string.wb_sidebar_archived_count, archivedCount)
+                        },
                         color = if (showArchived) scheme.primary else scheme.onSurfaceVariantSummary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
+                        maxLines = 1,
                     )
                 }
             }
@@ -241,23 +252,25 @@ fun ConversationSidebar(
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = when {
-                            normalizedQuery.isNotEmpty() -> "无匹配对话"
-                            showArchived -> "没有已归档对话"
-                            else -> "还没有对话"
+                            normalizedQuery.isNotEmpty() -> stringResource(R.string.wb_sidebar_empty_search_title)
+                            showArchived -> stringResource(R.string.wb_sidebar_empty_archived_title)
+                            else -> stringResource(R.string.wb_sidebar_empty_title)
                         },
                         color = scheme.onSurface,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = when {
-                            normalizedQuery.isNotEmpty() -> "可尝试更换关键词"
-                            showArchived -> "归档的对话会显示在此"
-                            else -> "点击上方「新建会话」即可开始"
+                            normalizedQuery.isNotEmpty() -> stringResource(R.string.wb_sidebar_empty_search_hint)
+                            showArchived -> stringResource(R.string.wb_sidebar_empty_archived_hint)
+                            else -> stringResource(R.string.wb_sidebar_empty_hint)
                         },
                         color = scheme.onSurfaceVariantSummary,
                         fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
                     )
                 }
             } else {
@@ -283,7 +296,7 @@ fun ConversationSidebar(
 
         Spacer(Modifier.height(10.dp))
 
-        // Bottom bar: search pill + permissions icon (with optional dot) + settings icon
+        // Bottom bar: search pill + settings icon
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -308,10 +321,11 @@ fun ConversationSidebar(
                 Box(modifier = Modifier.weight(1f)) {
                     if (searchQuery.isEmpty()) {
                         Text(
-                            text = "搜索对话",
+                            text = stringResource(R.string.wb_sidebar_search_placeholder),
                             color = scheme.onSurfaceVariantActions,
                             fontSize = 13.5.sp,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     BasicTextField(
@@ -328,7 +342,7 @@ fun ConversationSidebar(
                 if (searchQuery.isNotEmpty()) {
                     Icon(
                         imageVector = NekoIcons.X,
-                        contentDescription = "清除",
+                        contentDescription = stringResource(R.string.wb_common_clear),
                         tint = scheme.onSurfaceVariantActions,
                         modifier = Modifier
                             .size(16.dp)
@@ -347,7 +361,7 @@ fun ConversationSidebar(
             ) {
                 Icon(
                     imageVector = NekoIcons.Settings,
-                    contentDescription = "设置",
+                    contentDescription = stringResource(R.string.wb_sidebar_settings),
                     tint = scheme.onSurface,
                     modifier = Modifier.size(20.dp),
                 )
@@ -410,7 +424,7 @@ private fun ConversationRow(
         ) {
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
-                contentDescription = "更多操作",
+                contentDescription = stringResource(R.string.wb_sidebar_more_actions),
                 tint = scheme.onSurfaceVariantActions,
                 modifier = Modifier.size(18.dp),
             )

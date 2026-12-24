@@ -3,10 +3,12 @@
 
 package io.bk.nekodive.agent
 
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.ApiProtocol
 import io.bk.nekodive.data.provider.ProviderModelTarget
 import io.bk.nekodive.data.provider.ReasoningEffort
 import io.bk.nekodive.data.provider.SpeedTier
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.ConversationMessage
 import io.bk.nekodive.model.ModelClient
 import io.bk.nekodive.model.ModelTurnRequest
@@ -226,7 +228,12 @@ class ContextCompactor(
         val safeEnd = endIndex.coerceIn(0, allMessages.size)
         val safeStart = currentState.compactedUpToIndex.coerceIn(0, safeEnd)
         if (safeStart >= safeEnd) {
-            return CompactionResult.Skipped("没有新的历史消息需要压缩")
+            return CompactionResult.Skipped(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_compact_no_new_messages,
+                    "No new history messages to compact",
+                ),
+            )
         }
 
         val contextWindow = resolveContextWindow(target)
@@ -280,7 +287,12 @@ class ContextCompactor(
         }
 
         if (messagesToSummarize.isEmpty() && turnPrefixMessages.isEmpty()) {
-            return CompactionResult.Skipped("当前上下文较短，无需压缩")
+            return CompactionResult.Skipped(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_compact_too_short,
+                    "Context is already short; no compaction needed",
+                ),
+            )
         }
 
         val summarizedSummary = try {
@@ -325,14 +337,24 @@ class ContextCompactor(
         }
 
         if (summarizedSummary.isBlank()) {
-            return CompactionResult.Failed("模型未返回有效摘要")
+            return CompactionResult.Failed(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_compact_invalid_summary,
+                    "Model did not return a valid summary",
+                ),
+            )
         }
 
         val keptMessages = allMessages.subList(cut.firstKeptIndex, safeEnd)
         val tokensAfter = estimateHistoryTokens(keptMessages, summarizedSummary)
 
         if (!isManual && !isOverflowRecovery && tokensAfter >= tokensBefore) {
-            return CompactionResult.Skipped("压缩后上下文未明显缩小，已跳过")
+            return CompactionResult.Skipped(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_compact_no_reduction,
+                    "Skipped because compaction did not meaningfully reduce context size",
+                ),
+            )
         }
         if (isOverflowRecovery && tokensAfter >= tokensBefore && cut.firstKeptIndex < safeEnd) {
             // In overflow recovery, if keeping a tail prevented shrinking, compact the whole range.
@@ -354,7 +376,12 @@ class ContextCompactor(
             }
             val fullTokensAfter = estimateHistoryTokens(emptyList(), fullSummary)
             if (fullSummary.isBlank() || fullTokensAfter >= tokensBefore) {
-                return CompactionResult.Failed("无法进一步缩小上下文体积")
+                return CompactionResult.Failed(
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_compact_cannot_shrink_further,
+                        "Unable to reduce context size further",
+                    ),
+                )
             }
             return CompactionResult.Compacted(
                 summary = fullSummary,
@@ -667,11 +694,21 @@ class ContextCompactor(
             try {
                 val result = modelClient.runTurn(request)
                 if (result.truncated) {
-                    throw IllegalStateException("摘要输出被截断，未完整生成")
+                    throw IllegalStateException(
+                        AppLocaleManager.stringOrFallback(
+                            R.string.rt_compact_summary_truncated,
+                            "Summary output was truncated before completion",
+                        ),
+                    )
                 }
                 val text = result.replyText.trim()
                 if (text.isEmpty()) {
-                    throw IllegalStateException("模型返回了空摘要")
+                    throw IllegalStateException(
+                        AppLocaleManager.stringOrFallback(
+                            R.string.rt_compact_empty_summary,
+                            "Model returned an empty summary",
+                        ),
+                    )
                 }
                 return text
             } catch (ce: CancellationException) {
@@ -684,7 +721,12 @@ class ContextCompactor(
                 delay(TRANSIENT_RETRY_DELAY_MS)
             }
         }
-        throw lastError ?: IllegalStateException("摘要生成失败")
+        throw lastError ?: IllegalStateException(
+            AppLocaleManager.stringOrFallback(
+                R.string.rt_compact_summary_failed,
+                "Failed to generate summary",
+            ),
+        )
     }
 
     private fun isRetryableTransientError(error: Throwable): Boolean {
@@ -696,6 +738,7 @@ class ContextCompactor(
         return msg.contains("timeout") ||
             msg.contains("temporarily") ||
             msg.contains("connection reset") ||
+            msg.contains("network request failed") ||
             msg.contains("网络请求失败")
     }
 

@@ -5,6 +5,8 @@ package io.bk.nekodive.data
 
 import android.content.Context
 import androidx.core.util.AtomicFile
+import io.bk.nekodive.R
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.ConversationMessage
 import io.bk.nekodive.model.TokenUsage
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +57,8 @@ private data class PersistedConversationsPayload(
 )
 
 class ConversationRepository(context: Context) {
-    private val file = File(context.applicationContext.filesDir, FILE_NAME)
+    private val appContext = context.applicationContext
+    private val file = File(appContext.filesDir, FILE_NAME)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
     private val ioLock = Any()
@@ -224,7 +227,7 @@ class ConversationRepository(context: Context) {
         return if (singleLine.length > MAX_TITLE_LENGTH) {
             singleLine.take(MAX_TITLE_LENGTH).trimEnd() + "…"
         } else {
-            singleLine.ifEmpty { "新对话" }
+            singleLine.ifEmpty { AppLocaleManager.string(appContext, R.string.conversation_default_title) }
         }
     }
 

@@ -3,7 +3,9 @@
 
 package io.bk.nekodive.model.provider
 
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.ReasoningEffort
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.AgentToolCatalog
 import io.bk.nekodive.model.ModelTurnRequest
 import io.bk.nekodive.model.ModelTurnResult
@@ -79,7 +81,17 @@ internal class AnthropicMessagesClient(
                     }
                     "error" -> {
                         val error = root["error"].asObject() ?: root
-                        throw ProviderRequestException("模型返回错误：${error.str("message") ?: "未知错误"}")
+                        val detail = error.str("message") ?: AppLocaleManager.stringOrFallback(
+                            R.string.rt_model_err_unknown,
+                            "Unknown error",
+                        )
+                        throw ProviderRequestException(
+                            AppLocaleManager.stringOrFallback(
+                                R.string.rt_model_err_stream,
+                                "Model returned an error: %1\$s",
+                                detail,
+                            ),
+                        )
                     }
                 }
             }
@@ -175,8 +187,9 @@ internal class AnthropicMessagesClient(
     }
 
     /**
-     * 默认档位交给服务端；关闭时显式禁用思考；显式档位通过 `output_config.effort` 传递，
-     * 官方接口使用自适应思考，兼容网关使用 enabled 并提高输出上限以容纳思考内容。
+     * Leaves the default tier to the server; explicitly disables thinking when off; passes explicit tiers via
+     * `output_config.effort`, using adaptive thinking on the official endpoint or enabled thinking with a raised
+     * output ceiling on compatible gateways.
      */
     private fun JsonObjectBuilder.applyThinking(request: ModelTurnRequest, baseUrl: String) {
         val model = request.target.model

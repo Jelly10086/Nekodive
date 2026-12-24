@@ -4,8 +4,10 @@
 package io.bk.nekodive.model.provider
 
 import android.util.Log
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.AccountProfile
 import io.bk.nekodive.data.provider.ReasoningEffort
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.AgentToolCatalog
 import io.bk.nekodive.model.ModelTurnRequest
 import io.bk.nekodive.model.ModelTurnResult
@@ -67,7 +69,7 @@ internal class OpenAiResponsesClient(
                 response.readServerSentEvents { eventType, payload ->
                     eventCount++
                     if (firstEventMs < 0L) firstEventMs = elapsedMs(startNanos)
-                    // 跳过客户端未消费的事件（如推理摘要、参数分片与生命周期事件），减少 JSON 解析开销。
+                    // Skip events not consumed by this client (reasoning summaries, argument deltas, lifecycle) to reduce JSON parsing overhead.
                     if (eventType != null && eventType !in HANDLED_EVENTS) {
                         skippedCount++
                         return@readServerSentEvents
@@ -105,7 +107,17 @@ internal class OpenAiResponsesClient(
                         }
                         "response.failed", "error" -> {
                             val error = root["response"].asObject()?.get("error").asObject() ?: root["error"].asObject() ?: root
-                            throw ProviderRequestException("模型返回错误：${error.str("message") ?: "未知错误"}")
+                            val detail = error.str("message") ?: AppLocaleManager.stringOrFallback(
+                                R.string.rt_model_err_unknown,
+                                "Unknown error",
+                            )
+                            throw ProviderRequestException(
+                                AppLocaleManager.stringOrFallback(
+                                    R.string.rt_model_err_stream,
+                                    "Model returned an error: %1\$s",
+                                    detail,
+                                ),
+                            )
                         }
                     }
                 }
@@ -142,7 +154,7 @@ internal class OpenAiResponsesClient(
         if (profile == null) {
             put("max_output_tokens", request.effectiveMaxOutputTokens)
         } else {
-            // 订阅连接不存储会话且不接受输出长度参数；本客户端不会回放推理项，省略 encrypted_content 以减小响应体。
+            // Subscription endpoints do not persist sessions or accept max_output_tokens; omit encrypted_content since reasoning items are not replayed.
             put("store", false)
         }
         if (request.includeTools && (profile != null || official)) {
@@ -220,7 +232,7 @@ internal class OpenAiResponsesClient(
         val model = request.target.model
         if (!model.supportsReasoning) return null
         val effort = model.normalizeEffort(request.reasoningEffort)
-        // 仅官方 OpenAI 与订阅连接支持 none 档位；客户端不展示推理摘要，省略 summary 以节省输出开销。
+        // Only official OpenAI and subscription connections support the none tier; omit summary to save output tokens.
         return when (effort) {
             ReasoningEffort.OFF -> if (official) buildJsonObject { put("effort", "none") } else null
             ReasoningEffort.DEFAULT -> null
@@ -259,7 +271,7 @@ internal class OpenAiResponsesClient(
         const val DEFAULT_PROMPT_CACHE_KEY = "nekodive-default"
         const val HEX_CHARS = "0123456789abcdef"
 
-        // 960px 截图下使用 auto 兼顾延迟与小目标点击精度（low 在浏览器小按钮上容易误点）。
+        // Use "auto" on 960px screenshots to balance latency and small-target tap precision ("low" often misses small browser buttons).
         const val SCREENSHOT_DETAIL = "auto"
 
         val HANDLED_EVENTS = setOf(

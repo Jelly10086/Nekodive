@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.HttpHeaderEntry
 import io.bk.nekodive.model.provider.CustomBody
 import io.bk.nekodive.model.provider.CustomHeaders
@@ -26,7 +29,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 自定义请求头编辑区：危险请求头（Host、Content-Length 等）会被拒绝保存。 */
+/** Custom HTTP header editor; unsafe headers (such as Host and Content-Length) are rejected on save. */
 @Composable
 internal fun ProviderHeadersEditor(
     headers: List<HttpHeaderEntry>,
@@ -36,10 +39,10 @@ internal fun ProviderHeadersEditor(
     onHeadersChange: (List<HttpHeaderEntry>) -> Unit,
 ) {
     val error = CustomHeaders.validationError(headers)
-    ProviderSection(title = "请求头") {
+    ProviderSection(title = stringResource(R.string.st_req_section_headers)) {
         SwitchPreference(
-            title = "自定义请求头",
-            summary = if (headers.isEmpty()) null else "${headers.size} 项",
+            title = stringResource(R.string.st_req_custom_headers),
+            summary = if (headers.isEmpty()) null else pluralStringResource(R.plurals.st_req_headers_count, headers.size, headers.size),
             checked = expanded,
             onCheckedChange = onExpandedChange,
         )
@@ -57,7 +60,7 @@ internal fun ProviderHeadersEditor(
                         onValueChange = { value ->
                             onHeadersChange(headers.toMutableList().apply { set(index, header.copy(name = value)) })
                         },
-                        label = "名称",
+                        label = stringResource(R.string.st_req_header_name),
                         enabled = enabled,
                         modifier = Modifier.weight(1f),
                     )
@@ -66,7 +69,7 @@ internal fun ProviderHeadersEditor(
                         onValueChange = { value ->
                             onHeadersChange(headers.toMutableList().apply { set(index, header.copy(value = value)) })
                         },
-                        label = "值",
+                        label = stringResource(R.string.st_req_header_value),
                         enabled = enabled,
                         modifier = Modifier.weight(1.4f),
                     )
@@ -76,7 +79,7 @@ internal fun ProviderHeadersEditor(
                     ) {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
-                            contentDescription = "删除请求头",
+                            contentDescription = stringResource(R.string.st_req_delete_header),
                             modifier = Modifier.size(20.dp),
                             tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                         )
@@ -91,7 +94,7 @@ internal fun ProviderHeadersEditor(
                 )
             }
             ArrowPreference(
-                title = "添加请求头",
+                title = stringResource(R.string.st_req_add_header),
                 startAction = {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
@@ -109,10 +112,10 @@ internal fun ProviderHeadersEditor(
     }
 }
 
-/** 自定义请求体编辑区：JSON 对象会递归合并到请求体，模型级配置覆盖服务商级配置。 */
+/** Custom request body editor; JSON objects are recursively merged into the payload, with model-level entries overriding provider-level entries. */
 @Composable
 internal fun ProviderCustomBodyEditor(
-    title: String = "请求体",
+    title: String? = null,
     json: String,
     expanded: Boolean,
     enabled: Boolean,
@@ -120,10 +123,10 @@ internal fun ProviderCustomBodyEditor(
     onJsonChange: (String) -> Unit,
 ) {
     val error = (CustomBody.parse(json) as? CustomBody.ParseResult.Invalid)?.message
-    ProviderSection(title = title) {
+    ProviderSection(title = title ?: stringResource(R.string.st_req_section_body)) {
         SwitchPreference(
-            title = "自定义请求体",
-            summary = "JSON 对象，如 {\"temperature\": 0.6}",
+            title = stringResource(R.string.st_req_custom_body),
+            summary = stringResource(R.string.st_req_custom_body_summary),
             checked = expanded,
             onCheckedChange = onExpandedChange,
         )

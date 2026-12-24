@@ -1,0 +1,346 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="st_cancel">取消</string>
+    <string name="st_confirm">确定</string>
+    <string name="st_save">保存</string>
+    <string name="st_saved">已保存</string>
+    <string name="st_create">创建</string>
+    <string name="st_delete">删除</string>
+    <string name="st_remove">移除</string>
+    <string name="st_restore">恢复</string>
+    <string name="st_back">返回</string>
+    <string name="st_refresh">刷新</string>
+    <string name="st_refreshed">已刷新</string>
+    <string name="st_copied">已复制</string>
+    <string name="st_copied_to_clipboard">已复制到剪贴板</string>
+    <string name="st_reset_done">已重置</string>
+    <string name="st_show">显示</string>
+    <string name="st_hide">隐藏</string>
+    <string name="st_expand">展开</string>
+    <string name="st_collapse">收起</string>
+    <string name="st_select_all">全选</string>
+    <string name="st_deselect_all">全不选</string>
+    <string name="st_no_matches">无匹配结果</string>
+    <string name="st_enable">启用</string>
+    <string name="st_disabled_tag">已停用</string>
+    <string name="st_current_tag">当前</string>
+    <string name="st_failed_with_reason">失败：%1$s</string>
+
+    <!-- Settings root -->
+    <string name="st_title_settings">设置</string>
+    <string name="st_group_general">通用</string>
+    <string name="st_language_title">语言</string>
+    <string name="st_keep_screen_on_title">运行期间保持屏幕常亮</string>
+    <string name="st_item_appearance">外观</string>
+    <string name="st_item_model_providers">模型提供商</string>
+    <string name="st_group_runtime">运行</string>
+    <string name="st_item_permissions_engine">权限与引擎</string>
+    <string name="st_item_overlay_voice">悬浮窗与语音</string>
+    <string name="st_item_logs">日志</string>
+    <string name="st_group_extensions">扩展</string>
+    <string name="st_item_mcp_server">MCP 服务</string>
+    <string name="st_group_other">其他</string>
+    <string name="st_item_about">关于</string>
+
+    <!-- Appearance -->
+    <string name="st_appearance_theme_light">浅色</string>
+    <string name="st_appearance_theme_dark">深色</string>
+    <string name="st_appearance_follow_system">跟随系统</string>
+    <string name="st_appearance_monet">莫奈取色</string>
+    <string name="st_appearance_monet_unsupported">当前主题不支持</string>
+    <string name="st_appearance_palette_style">色盘风格</string>
+    <string name="st_palette_tonal_spot">色调点</string>
+    <string name="st_palette_neutral">中性</string>
+    <string name="st_palette_vibrant">鲜艳</string>
+    <string name="st_palette_expressive">表现力</string>
+    <string name="st_palette_rainbow">彩虹</string>
+    <string name="st_palette_fruit_salad">水果沙拉</string>
+    <string name="st_palette_monochrome">单色</string>
+    <string name="st_palette_fidelity">保真</string>
+    <string name="st_palette_content">内容</string>
+    <string name="st_palette_cmf">CMF</string>
+    <string name="st_appearance_accent_color">强调色</string>
+    <string name="st_accent_follow_system">跟随系统</string>
+    <string name="st_accent_blue">蓝色</string>
+    <string name="st_accent_purple">紫色</string>
+    <string name="st_accent_pink">粉色</string>
+    <string name="st_accent_red">红色</string>
+    <string name="st_accent_orange">橙色</string>
+    <string name="st_accent_yellow">黄色</string>
+    <string name="st_accent_green">绿色</string>
+    <string name="st_accent_cyan">青色</string>
+    <string name="st_appearance_pure_black">纯黑深色</string>
+    <string name="st_appearance_group_interface">界面</string>
+    <string name="st_appearance_progressive_blur">渐进模糊</string>
+    <string name="st_appearance_ui_scale">界面缩放</string>
+    <string name="st_appearance_ui_scale_range">范围：80% ~ 110%</string>
+
+    <!-- Permissions & engine -->
+    <string name="st_perm_group_permissions">权限</string>
+    <string name="st_perm_one_click_grant">一键授权</string>
+    <string name="st_perm_one_click_grant_summary">通过 Shizuku 或 Root 授予权限</string>
+    <string name="st_perm_grant_success">授权完成</string>
+    <string name="st_perm_grant_failed">授权失败</string>
+    <string name="st_perm_accessibility">无障碍服务</string>
+    <string name="st_perm_accessibility_summary">读取界面与执行点击</string>
+    <string name="st_perm_status_enabled">已开启</string>
+    <string name="st_perm_status_disabled">未开启</string>
+    <string name="st_perm_status_granted">已授权</string>
+    <string name="st_perm_status_not_granted">未授权</string>
+    <string name="st_perm_status_pending">待授权</string>
+    <string name="st_perm_shizuku_connected">已连接</string>
+    <string name="st_perm_shizuku_granted_waiting">已授权，等待连接</string>
+    <string name="st_perm_shizuku_tap_to_grant">点击授权</string>
+    <string name="st_perm_shizuku_not_running">未运行</string>
+    <string name="st_perm_shizuku_start_first">请先启动 Shizuku</string>
+    <string name="st_perm_overlay">悬浮窗</string>
+    <string name="st_perm_overlay_summary">显示胶囊、光标与字幕</string>
+    <string name="st_perm_notifications">通知</string>
+    <string name="st_perm_notifications_summary">前台服务状态通知</string>
+    <string name="st_perm_microphone">麦克风</string>
+    <string name="st_perm_microphone_summary">语音输入</string>
+    <string name="st_perm_group_execution">执行与性能</string>
+    <string name="st_perm_root_status">Root 状态</string>
+    <string name="st_perm_root_daemon_online">守护进程在线</string>
+    <string name="st_perm_root_detected">已检测到 Root</string>
+    <string name="st_perm_root_not_detected">未检测到 Root</string>
+    <string name="st_perm_status_online">在线</string>
+    <string name="st_perm_status_available">可用</string>
+    <string name="st_perm_status_unavailable">不可用</string>
+    <string name="st_perm_root_latency">响应延迟 %1$dms</string>
+    <string name="st_perm_root_daemon_not_running">守护进程未运行</string>
+    <string name="st_perm_root_acceleration">Root 加速</string>
+    <string name="st_perm_ui_tree_diff">界面增量识别</string>
+
+    <!-- Overlay & voice -->
+    <string name="st_ov_preview_title">预览执行</string>
+    <string name="st_ov_preview_summary">演示胶囊、光标与字幕效果</string>
+    <string name="st_ov_group_overlay">悬浮窗</string>
+    <string name="st_ov_floating_capsule">悬浮胶囊</string>
+    <string name="st_ov_cursor_glow">光标光晕</string>
+    <string name="st_ov_reply_subtitles">回复字幕窗</string>
+    <string name="st_ov_reset_capsule_pos">重置胶囊位置</string>
+    <string name="st_ov_reset_capsule_pos_summary">恢复默认位置</string>
+    <string name="st_ov_group_voice">语音识别</string>
+    <string name="st_ov_voice_engine">识别引擎</string>
+    <string name="st_ov_voice_engine_auto">自动</string>
+    <string name="st_ov_voice_engine_custom">自定义接口</string>
+    <string name="st_ov_voice_engine_gemini">Gemini 原生</string>
+    <string name="st_ov_voice_engine_system">系统识别</string>
+    <string name="st_ov_auto_stop_silence">静音自动停止</string>
+    <string name="st_ov_auto_stop_silence_summary">检测到停顿后自动结束并转写</string>
+    <string name="st_ov_audio_ducking">音频闪避</string>
+    <string name="st_ov_audio_ducking_summary">语音输入时降低媒体音量</string>
+    <string name="st_ov_endpoint_title">接口地址</string>
+    <string name="st_ov_endpoint_empty_summary">未填写（自动使用已登录账号或内置厂商）</string>
+    <string name="st_ov_dialog_endpoint_title">语音接口地址</string>
+    <string name="st_ov_dialog_endpoint_summary">兼容 POST /audio/transcriptions，如 https://api.openai.com/v1</string>
+    <string name="st_ov_api_key_title">API Key</string>
+    <string name="st_ov_api_key_configured">已配置</string>
+    <string name="st_ov_api_key_not_configured">未配置</string>
+    <string name="st_ov_dialog_api_key_title">语音 API Key</string>
+    <string name="st_ov_dialog_api_key_summary">留空可清除已保存密钥</string>
+    <string name="st_ov_model_title">识别模型</string>
+    <string name="st_ov_dialog_model_summary">如 whisper-1、whisper-large-v3-turbo 或 FunAudioLLM/SenseVoiceSmall</string>
+    <string name="st_ov_language_title">识别语言</string>
+    <string name="st_ov_dialog_language_summary">使用 ISO 语言码（如 zh、en），填 auto 自动检测</string>
+    <string name="st_ov_group_policy">执行策略</string>
+    <string name="st_ov_confirmation_policy">确认策略</string>
+    <string name="st_ov_confirm_ask">按需询问</string>
+    <string name="st_ov_confirm_auto">自动执行</string>
+    <string name="st_ov_confirm_observe">仅观察</string>
+
+    <!-- MCP -->
+    <string name="st_mcp_enable">启用服务</string>
+    <string name="st_mcp_status_failed">启动失败：%1$s</string>
+    <string name="st_mcp_status_running">运行中</string>
+    <string name="st_mcp_status_stopped">已停止</string>
+    <string name="st_mcp_endpoint">服务地址</string>
+    <string name="st_mcp_port">监听端口</string>
+    <string name="st_mcp_port_range">范围：1024 ~ 65535</string>
+    <string name="st_mcp_group_token">访问令牌</string>
+    <string name="st_mcp_current_token">当前令牌</string>
+    <string name="st_mcp_token_generating">生成中</string>
+    <string name="st_mcp_regenerate_token">重新生成</string>
+    <string name="st_mcp_regenerate_token_summary">旧令牌将失效</string>
+    <string name="st_mcp_regenerated">已重新生成</string>
+
+    <!-- About -->
+    <string name="st_about_cannot_open_link">无法打开链接</string>
+    <string name="st_about_up_to_date">当前已是最新版本 (%1$s)</string>
+    <string name="st_about_new_version_title">发现新版本 %1$s</string>
+    <string name="st_about_later">稍后</string>
+    <string name="st_about_download">前往下载</string>
+    <string name="st_about_build_type">构建类型</string>
+    <string name="st_about_package_name">包名</string>
+    <string name="st_about_android_version">Android 版本</string>
+    <string name="st_about_developer">开发</string>
+    <string name="st_about_other">其他</string>
+    <string name="st_about_repository">项目地址</string>
+    <string name="st_about_repository_summary">本项目基于 GPL-3.0 协议开源</string>
+    <string name="st_about_check_updates">检查更新</string>
+    <string name="st_about_checking_updates">正在检查…</string>
+    <string name="st_about_releases">版本发布</string>
+    <string name="st_about_acknowledgements">致谢</string>
+    <string name="st_about_credits_intro">Nekodive 使用了以下项目的部分或全部内容，感谢这些项目的开发者提供的大力支持（排名顺序不分先后）</string>
+
+    <!-- Providers -->
+    <string name="st_prov_done_reorder">完成排序</string>
+    <string name="st_prov_reorder">排序</string>
+    <string name="st_prov_remove_title">移除提供商</string>
+    <string name="st_prov_remove_summary">将一并删除「%1$s」的模型与凭据，无法撤销。</string>
+    <string name="st_prov_search_label">搜索提供商</string>
+    <string name="st_prov_add_section">新增提供商</string>
+    <string name="st_prov_add_custom_title">添加自定义提供商</string>
+    <string name="st_prov_add_custom_summary">自定义地址与协议</string>
+    <string name="st_prov_search_results">搜索结果</string>
+    <string name="st_prov_configured">已配置</string>
+    <string name="st_prov_empty">暂无提供商</string>
+    <string name="st_prov_reorder_section">调整顺序</string>
+    <string name="st_prov_search_results_count">搜索结果 (%1$d)</string>
+    <string name="st_prov_enabled_count">已启用 (%1$d)</string>
+    <string name="st_prov_disabled_count">未启用 (%1$d)</string>
+    <plurals name="st_prov_model_count">
+        <item quantity="other">%1$d 个模型</item>
+    </plurals>
+    <string name="st_prov_multi_protocol">多协议</string>
+    <string name="st_prov_move_up">上移</string>
+    <string name="st_prov_move_down">下移</string>
+    <string name="st_prov_no_base_url">未设置接口地址</string>
+
+    <string name="st_prov_error_name_empty">名称不能为空</string>
+    <string name="st_prov_error_invalid_base_url">Base URL 必须是有效的 HTTP(S) 地址</string>
+
+    <string name="st_prov_tab_config">配置</string>
+    <string name="st_prov_tab_models">模型</string>
+    <string name="st_prov_new_title">新建提供商</string>
+    <string name="st_prov_created">已创建</string>
+    <string name="st_prov_saved_disabled">已保存（未启用）</string>
+    <string name="st_prov_testing">测试中</string>
+    <string name="st_prov_section_connection">连接配置</string>
+    <string name="st_prov_field_name">名称</string>
+    <string name="st_prov_section_protocol_auth">协议与认证</string>
+    <string name="st_prov_protocol">协议</string>
+    <string name="st_prov_auth_mode">认证方式</string>
+    <string name="st_prov_auth_api_key">API Key</string>
+    <string name="st_prov_auth_account">账号登录</string>
+    <string name="st_prov_test_connection">测试连接</string>
+    <string name="st_prov_section_status">状态</string>
+    <string name="st_prov_section_system_prompt">系统提示词</string>
+    <string name="st_prov_system_prompt_hint">留空使用默认提示词</string>
+    <string name="st_prov_reset_defaults">恢复默认</string>
+    <string name="st_prov_reset_summary">将「%1$s」的连接配置恢复为默认值，保留模型列表。</string>
+    <string name="st_prov_reset_done">已恢复默认配置</string>
+    <string name="st_prov_example_base_url">例如 %1$s</string>
+
+    <string name="st_prov_account_title">%1$s 账号</string>
+    <string name="st_prov_account_loading">正在读取登录状态</string>
+    <string name="st_prov_account_preparing">正在准备授权</string>
+    <string name="st_prov_account_complete_in_browser">请在浏览器中完成授权</string>
+    <string name="st_prov_account_syncing_models">正在同步模型</string>
+    <string name="st_prov_account_signing_out">正在退出登录</string>
+    <string name="st_prov_account_sign_in_device_code">通过设备验证码登录</string>
+    <string name="st_prov_account_sign_in_browser">通过浏览器登录</string>
+    <string name="st_prov_account_expired">登录已失效，请重新登录</string>
+    <string name="st_prov_account_no_plan">当前账号未开通对应订阅</string>
+    <string name="st_prov_account_signed_in">已登录</string>
+    <string name="st_prov_account_open_browser">打开浏览器</string>
+    <string name="st_prov_account_reauthorize">重新授权</string>
+    <string name="st_prov_account_sign_in_with">使用 %1$s 登录</string>
+    <string name="st_prov_account_manage_usage">管理用量</string>
+    <string name="st_prov_account_sign_out">退出登录</string>
+    <string name="st_prov_error_no_browser">未找到可用的浏览器</string>
+    <string name="st_prov_error_cannot_open_browser">无法打开浏览器</string>
+
+    <string name="st_prov_login_sync_failed">已登录，模型同步失败，请在模型页重新拉取</string>
+    <plurals name="st_prov_login_synced_models">
+        <item quantity="other">已登录，同步了 %1$d 个模型</item>
+    </plurals>
+    <string name="st_prov_logout_unconfirmed">已退出登录，远端撤销未确认</string>
+    <string name="st_prov_logout_done">已退出登录</string>
+    <string name="st_prov_logout_failed">退出登录失败，请重试</string>
+    <string name="st_prov_login_failed">登录失败，请重试</string>
+
+    <!-- Model editor -->
+    <string name="st_model_error_context_positive">上下文长度必须是正整数</string>
+    <string name="st_model_error_max_output_positive">最大输出必须是正整数</string>
+    <string name="st_model_add_title">添加模型</string>
+    <string name="st_model_saved_toast">已保存 %1$s</string>
+    <string name="st_model_delete_title">删除模型</string>
+    <string name="st_model_delete_summary">确定删除「%1$s」吗？无法撤销。</string>
+    <string name="st_model_section_basic">基本信息</string>
+    <string name="st_model_field_display_name">显示名称</string>
+    <string name="st_model_field_id">模型 ID</string>
+    <string name="st_model_error_duplicate_id">该提供商已存在相同模型 ID</string>
+    <string name="st_model_field_context_length">上下文长度（tokens）</string>
+    <string name="st_model_context_approx">约 %1$s</string>
+    <string name="st_model_context_auto_hint">留空自动估算</string>
+    <string name="st_model_field_max_output">最大输出（tokens）</string>
+    <string name="st_model_vision_title">视觉输入</string>
+    <string name="st_model_vision_summary">关闭后仅读取控件树</string>
+    <string name="st_model_section_thinking">思考</string>
+    <string name="st_model_supports_thinking">支持思考</string>
+    <string name="st_model_thinking_manual">已手动设置</string>
+    <string name="st_model_thinking_auto_supported">自动识别：支持</string>
+    <string name="st_model_thinking_auto_unsupported">自动识别：不支持</string>
+    <string name="st_model_allow_disable_thinking">允许关闭思考</string>
+    <string name="st_model_effort_hint">未勾选时仅提供默认档位</string>
+    <string name="st_model_reset_thinking">恢复自动识别</string>
+    <string name="st_model_section_protocol">请求协议</string>
+    <string name="st_model_follow_provider">跟随提供商</string>
+    <string name="st_model_field_base_url_optional">Base URL（选填）</string>
+    <string name="st_model_section_custom_body">模型请求体</string>
+
+    <!-- Models tab -->
+    <string name="st_models_list_count">模型列表 (%1$d)</string>
+    <string name="st_models_match_count">匹配 %1$d / %2$d</string>
+    <plurals name="st_models_synced_remote">
+        <item quantity="other">已同步 %1$d 个远端模型</item>
+    </plurals>
+    <string name="st_models_remote_empty">远端没有返回可用的对话模型</string>
+    <string name="st_models_up_to_date">模型列表已是最新</string>
+    <string name="st_models_section_manage">模型管理</string>
+    <string name="st_models_fetching">拉取中</string>
+    <string name="st_models_fetch">拉取模型</string>
+    <string name="st_models_fetch_unsupported">不支持拉取，请手动添加</string>
+    <string name="st_models_add_manual">手动添加</string>
+    <string name="st_models_search_label">搜索模型</string>
+    <string name="st_models_empty">暂无模型</string>
+    <string name="st_models_selected_count">已选择 %1$d 个</string>
+    <string name="st_models_enable_first">请先启用提供商与模型</string>
+    <string name="st_models_delete_count">删除 %1$d 个</string>
+    <plurals name="st_models_delete_batch_summary">
+        <item quantity="other">确定删除选中的 %1$d 个模型吗？无法撤销。</item>
+    </plurals>
+    <plurals name="st_models_deleted_count">
+        <item quantity="other">已删除 %1$d 个模型</item>
+    </plurals>
+    <plurals name="st_models_added_count">
+        <item quantity="other">已添加 %1$d 个模型</item>
+    </plurals>
+    <string name="st_models_tag_thinking">思考</string>
+    <string name="st_models_tag_text_only">纯文本</string>
+    <string name="st_models_edit_desc">编辑模型参数</string>
+
+    <!-- Request editors -->
+    <string name="st_req_section_headers">请求头</string>
+    <string name="st_req_custom_headers">自定义请求头</string>
+    <plurals name="st_req_headers_count">
+        <item quantity="other">%1$d 项</item>
+    </plurals>
+    <string name="st_req_header_name">名称</string>
+    <string name="st_req_header_value">值</string>
+    <string name="st_req_delete_header">删除请求头</string>
+    <string name="st_req_add_header">添加请求头</string>
+    <string name="st_req_section_body">请求体</string>
+    <string name="st_req_custom_body">自定义请求体</string>
+    <string name="st_req_custom_body_summary">JSON 对象，如 {\"temperature\": 0.6}</string>
+
+    <!-- Remote model import sheet -->
+    <string name="st_import_summary_count">新增 %1$d / 共 %2$d</string>
+    <string name="st_import_update_metadata_only">仅更新元数据</string>
+    <plurals name="st_import_add_count">
+        <item quantity="other">添加 %1$d 个模型</item>
+    </plurals>
+</resources>

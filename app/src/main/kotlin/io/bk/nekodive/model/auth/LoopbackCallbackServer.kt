@@ -3,6 +3,8 @@
 
 package io.bk.nekodive.model.auth
 
+import io.bk.nekodive.R
+import io.bk.nekodive.i18n.AppLocaleManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -14,7 +16,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 
 /**
- * 仅监听本机回环地址的一次性 OAuth 回调接收器，只接受携带匹配 state 的 `/auth/callback` 请求。
+ * One-shot loopback OAuth callback receiver that only accepts `/auth/callback` requests matching the expected state.
  */
 internal class LoopbackCallbackServer(port: Int) : Closeable {
     private val server = ServerSocket(port, 4, InetAddress.getByName(LOOPBACK_HOST)).apply {
@@ -37,7 +39,7 @@ internal class LoopbackCallbackServer(port: Int) : Closeable {
         checkNotNull(code)
     }
 
-    /** 返回授权码；请求与本次登录无关时返回 `null` 继续等待。 */
+    /** Returns the authorization code, or `null` to keep waiting if the request is unrelated to this login. */
     private fun handle(socket: Socket, expectedState: String): String? {
         socket.soTimeout = READ_TIMEOUT_MS
         val reader = socket.getInputStream().bufferedReader(Charsets.US_ASCII)
@@ -53,22 +55,54 @@ internal class LoopbackCallbackServer(port: Int) : Closeable {
         }
         val url = "http://$LOOPBACK_HOST${parts[1]}".toHttpUrlOrNull()
         if (url == null || url.queryParameter("state") != expectedState) {
-            respond(socket, "400 Bad Request", "授权回调无效，请回到 Nekodive 重试。")
+            respond(
+                socket,
+                "400 Bad Request",
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_oauth_cb_invalid,
+                    "Invalid authorization callback. Return to Nekodive and try again.",
+                ),
+            )
             return null
         }
         url.queryParameter("error")?.let { error ->
-            respond(socket, "200 OK", "授权未完成，请回到 Nekodive 重试。")
+            respond(
+                socket,
+                "200 OK",
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_oauth_cb_incomplete,
+                    "Authorization was not completed. Return to Nekodive and try again.",
+                ),
+            )
             throw ProviderAuthException(
                 if (error == "access_denied") "oauth_access_denied" else "oauth_authorization_failed",
-                if (error == "access_denied") "登录未获授权" else "授权失败，请重试",
+                if (error == "access_denied") {
+                    AppLocaleManager.stringOrFallback(R.string.rt_oauth_cb_denied, "Sign-in was not authorized")
+                } else {
+                    AppLocaleManager.stringOrFallback(R.string.rt_oauth_cb_failed, "Authorization failed, please try again")
+                },
             )
         }
         val code = url.queryParameter("code")?.takeIf { it.isNotBlank() && it.length <= 4096 }
         if (code == null) {
-            respond(socket, "400 Bad Request", "授权回调缺少授权码。")
+            respond(
+                socket,
+                "400 Bad Request",
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_oauth_cb_missing_code,
+                    "Authorization callback is missing the authorization code.",
+                ),
+            )
             return null
         }
-        respond(socket, "200 OK", "授权已返回，请回到 Nekodive 完成登录。")
+        respond(
+            socket,
+            "200 OK",
+            AppLocaleManager.stringOrFallback(
+                R.string.rt_oauth_cb_success,
+                "Authorization received. Return to Nekodive to finish signing in.",
+            ),
+        )
         return code
     }
 
@@ -86,7 +120,7 @@ internal class LoopbackCallbackServer(port: Int) : Closeable {
                 flush()
             }
         } catch (_: java.io.IOException) {
-            // 浏览器提前断开时无需回写页面。
+            // Browser disconnected early; no need to write a response page.
         }
     }
 
@@ -94,7 +128,7 @@ internal class LoopbackCallbackServer(port: Int) : Closeable {
         try {
             server.close()
         } catch (_: java.io.IOException) {
-            // 关闭监听端口失败不影响登录结果。
+            // Ignoring socket close failure does not affect login outcome.
         }
     }
 

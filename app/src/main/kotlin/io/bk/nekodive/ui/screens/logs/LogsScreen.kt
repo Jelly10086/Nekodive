@@ -9,6 +9,7 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -47,22 +48,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import io.bk.nekodive.R
 import io.bk.nekodive.data.LogExporter
 import io.bk.nekodive.data.LogLevel
 import io.bk.nekodive.data.RuntimeLogEntry
 import io.bk.nekodive.data.TaskSessionLog
 import io.bk.nekodive.data.TaskSessionStatus
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.ui.kit.glass.LocalNekoGlassBackdrop
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
 import io.bk.nekodive.ui.kit.glass.rememberNekoGlassBackdrop
@@ -109,20 +114,18 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val LOG_TABS = listOf("任务记录", "运行日志")
-
 private enum class LogsMenu {
     None,
     Filter,
     Actions,
 }
 
-private enum class SessionStatusFilter(val label: String) {
-    All("全部"),
-    Running("运行中"),
-    Completed("已完成"),
-    Failed("失败"),
-    Cancelled("已取消"),
+private enum class SessionStatusFilter(@StringRes val labelRes: Int) {
+    All(R.string.wb_logs_filter_all),
+    Running(R.string.wb_status_running),
+    Completed(R.string.wb_status_completed),
+    Failed(R.string.wb_status_failed),
+    Cancelled(R.string.wb_status_cancelled),
 }
 
 private data class LevelBadgeColors(
@@ -220,7 +223,14 @@ fun LogsScreen(
             val ok = withContext(Dispatchers.IO) {
                 LogExporter.exportZipToUri(context, uri, sessions, runtimeLogs)
             }
-            Toast.makeText(context, if (ok) "导出成功" else "导出失败", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                AppLocaleManager.string(
+                    context,
+                    if (ok) R.string.wb_logs_export_success else R.string.wb_logs_export_failed,
+                ),
+                Toast.LENGTH_SHORT,
+            ).show()
         }
     }
 
@@ -235,17 +245,29 @@ fun LogsScreen(
     fun copyText(label: String, text: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
-        Toast.makeText(context, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            context,
+            AppLocaleManager.string(context, R.string.wb_logs_copied),
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     fun shareZip() {
-        Toast.makeText(context, "正在准备分享", Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            context,
+            AppLocaleManager.string(context, R.string.wb_logs_share_preparing),
+            Toast.LENGTH_SHORT,
+        ).show()
         scope.launch {
             val file = withContext(Dispatchers.IO) {
                 LogExporter.createShareZipFile(context, sessions, runtimeLogs)
             }
             if (file == null || !file.exists()) {
-                Toast.makeText(context, "分享失败", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    AppLocaleManager.string(context, R.string.wb_logs_share_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
                 return@launch
             }
             try {
@@ -261,13 +283,20 @@ fun LogsScreen(
                     clipData = ClipData.newRawUri("nekodive_logs", uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                val chooser = Intent.createChooser(sendIntent, "分享日志").apply {
+                val chooser = Intent.createChooser(
+                    sendIntent,
+                    AppLocaleManager.string(context, R.string.wb_logs_action_share),
+                ).apply {
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 shareLauncher.launch(chooser)
             } catch (_: Throwable) {
                 withContext(Dispatchers.IO) { LogExporter.cleanShareCache(context) }
-                Toast.makeText(context, "分享失败", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    AppLocaleManager.string(context, R.string.wb_logs_share_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
             }
         }
     }
@@ -321,14 +350,19 @@ fun LogsScreen(
     val highlightBg = if (isDark) Color(0x66FFB74D) else Color(0x66FFE082)
     val highlightFg = if (isDark) Color(0xFFFFFFFF) else Color(0xFF1A1A1A)
 
+    val logTabs = listOf(
+        stringResource(R.string.wb_logs_tab_tasks),
+        stringResource(R.string.wb_logs_tab_runtime),
+    )
+
     NekoScaffoldPage(
-        title = "日志",
+        title = stringResource(R.string.wb_logs_title),
         onBack = onBackToWorkbench,
         leadingTitle = onBackToWorkbench == null,
         actions = {
             NekoTopBarActionButton(
                 icon = MiuixIcons.Symbol.Search,
-                contentDescription = "搜索",
+                contentDescription = stringResource(R.string.wb_logs_search),
                 tint = if (searchVisible || normalizedQuery.isNotEmpty()) scheme.primary else scheme.onSurface,
                 onClick = {
                     searchVisible = !searchVisible
@@ -337,7 +371,7 @@ fun LogsScreen(
             )
             NekoTopBarActionButton(
                 icon = MiuixIcons.Symbol.Filter,
-                contentDescription = "筛选",
+                contentDescription = stringResource(R.string.wb_logs_filter),
                 tint = if (hasActiveFilter) scheme.primary else scheme.onSurface,
                 modifier = Modifier.glassPopupAnchor(
                     anchor = filterAnchor,
@@ -351,7 +385,7 @@ fun LogsScreen(
             )
             NekoTopBarActionButton(
                 icon = MiuixIcons.Symbol.More,
-                contentDescription = "更多",
+                contentDescription = stringResource(R.string.wb_logs_more),
                 modifier = Modifier.glassPopupAnchor(
                     anchor = actionsAnchor,
                     cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
@@ -370,7 +404,7 @@ fun LogsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 GlassSegmentedTabRow(
-                    tabs = LOG_TABS,
+                    tabs = logTabs,
                     selectedIndex = selectedTab,
                     onSelect = { index ->
                         selectedTab = index
@@ -395,7 +429,7 @@ fun LogsScreen(
                         onSearch = {},
                         expanded = false,
                         onExpandedChange = {},
-                        label = "搜索日志",
+                        label = stringResource(R.string.wb_logs_search_placeholder),
                         modifier = Modifier
                             .widthIn(max = MaxPageContentWidth)
                             .fillMaxWidth()
@@ -425,9 +459,9 @@ fun LogsScreen(
                 // Single Column wrapper avoids the popup's 8-child intrinsic height cap.
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (selectedTab == 1) {
-                        PopupSectionLabel("级别")
+                        PopupSectionLabel(stringResource(R.string.wb_logs_filter_level))
                         GlassPopupItem(
-                            text = "全部",
+                            text = stringResource(R.string.wb_logs_filter_all),
                             selected = selectedLevel == null,
                             onClick = {
                                 selectedLevel = null
@@ -446,9 +480,9 @@ fun LogsScreen(
                         }
                         if (availableTags.isNotEmpty()) {
                             PopupHairline()
-                            PopupSectionLabel("标签")
+                            PopupSectionLabel(stringResource(R.string.wb_logs_filter_tag))
                             GlassPopupItem(
-                                text = "全部标签",
+                                text = stringResource(R.string.wb_logs_filter_all_tags),
                                 selected = effectiveTag == null,
                                 onClick = {
                                     selectedTag = null
@@ -467,10 +501,10 @@ fun LogsScreen(
                             }
                         }
                     } else {
-                        PopupSectionLabel("状态")
+                        PopupSectionLabel(stringResource(R.string.wb_logs_filter_status))
                         SessionStatusFilter.entries.forEach { filter ->
                             GlassPopupItem(
-                                text = filter.label,
+                                text = stringResource(filter.labelRes),
                                 selected = selectedSessionFilter == filter,
                                 onClick = {
                                     selectedSessionFilter = filter
@@ -499,7 +533,7 @@ fun LogsScreen(
                 },
             ) {
                 GlassPopupItem(
-                    text = "导出压缩包",
+                    text = stringResource(R.string.wb_logs_action_export_zip),
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Download),
                     enabled = hasAnyLogs,
                     onClick = {
@@ -508,7 +542,7 @@ fun LogsScreen(
                     },
                 )
                 GlassPopupItem(
-                    text = "分享日志",
+                    text = stringResource(R.string.wb_logs_action_share),
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Share),
                     enabled = hasAnyLogs,
                     onClick = {
@@ -517,7 +551,7 @@ fun LogsScreen(
                     },
                 )
                 GlassPopupItem(
-                    text = "复制当前视图",
+                    text = stringResource(R.string.wb_logs_action_copy_view),
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
                     enabled = if (selectedTab == 0) filteredSessions.isNotEmpty() else filteredRuntimeLogs.isNotEmpty(),
                     onClick = {
@@ -532,7 +566,7 @@ fun LogsScreen(
                 )
                 PopupHairline()
                 GlassPopupItem(
-                    text = "清空",
+                    text = stringResource(R.string.wb_common_clear),
                     icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                     enabled = canClearCurrent,
                     contentColor = scheme.error,
@@ -546,12 +580,16 @@ fun LogsScreen(
             GlassDialog(
                 show = showClearDialog,
                 backdrop = backdrop,
-                title = if (selectedTab == 0) "清空任务记录" else "清空运行日志",
-                summary = if (selectedTab == 0) "确定清空全部任务记录吗？" else "确定清空全部运行日志吗？",
+                title = stringResource(
+                    if (selectedTab == 0) R.string.wb_logs_clear_tasks_title else R.string.wb_logs_clear_runtime_title,
+                ),
+                summary = stringResource(
+                    if (selectedTab == 0) R.string.wb_logs_clear_tasks_summary else R.string.wb_logs_clear_runtime_summary,
+                ),
                 onDismissRequest = { showClearDialog = false },
             ) {
                 NekoGlassDialogActions(
-                    confirmText = "清空",
+                    confirmText = stringResource(R.string.wb_common_clear),
                     destructive = true,
                     onCancel = { showClearDialog = false },
                     onConfirm = {
@@ -583,8 +621,12 @@ fun LogsScreen(
             if (filteredSessions.isEmpty()) {
                 item(key = "empty_sessions") {
                     EmptyLogsCard(
-                        title = if (sessions.isEmpty()) "暂无任务记录" else "无匹配记录",
-                        subtitle = if (sessions.isEmpty()) "分配任务后将记录在此" else "可尝试清除搜索或筛选条件",
+                        title = stringResource(
+                            if (sessions.isEmpty()) R.string.wb_logs_empty_tasks_title else R.string.wb_logs_empty_tasks_match_title,
+                        ),
+                        subtitle = stringResource(
+                            if (sessions.isEmpty()) R.string.wb_logs_empty_tasks_subtitle else R.string.wb_logs_empty_match_subtitle,
+                        ),
                     )
                 }
             } else {
@@ -613,8 +655,12 @@ fun LogsScreen(
             if (filteredRuntimeLogs.isEmpty()) {
                 item(key = "empty_runtime") {
                     EmptyLogsCard(
-                        title = if (runtimeLogs.isEmpty()) "暂无运行日志" else "无匹配日志",
-                        subtitle = if (runtimeLogs.isEmpty()) "执行过程与诊断信息将记录在此" else "可尝试清除搜索或筛选条件",
+                        title = stringResource(
+                            if (runtimeLogs.isEmpty()) R.string.wb_logs_empty_runtime_title else R.string.wb_logs_empty_runtime_match_title,
+                        ),
+                        subtitle = stringResource(
+                            if (runtimeLogs.isEmpty()) R.string.wb_logs_empty_runtime_subtitle else R.string.wb_logs_empty_match_subtitle,
+                        ),
                     )
                 }
             } else {
@@ -743,10 +789,15 @@ private fun TaskSessionCard(
             if (sec < 60L) "${sec}s" else "${sec / 60}m ${sec % 60}s"
         }
     }
+    val stepsText = if (session.steps.size == 1) {
+        stringResource(R.string.wb_logs_step_single)
+    } else {
+        stringResource(R.string.wb_logs_step_plural, session.steps.size)
+    }
     val metaText = buildString {
         append(session.modelLabel)
         append("  ")
-        append("${session.steps.size} 步")
+        append(stepsText)
         if (durationText != null) {
             append("  ")
             append(durationText)
@@ -801,7 +852,7 @@ private fun TaskSessionCard(
             )
             Icon(
                 imageVector = NekoIcons.ChevronDown,
-                contentDescription = if (expanded) "收起" else "展开",
+                contentDescription = stringResource(if (expanded) R.string.wb_common_collapse else R.string.wb_common_expand),
                 tint = scheme.onSurfaceVariantActions,
                 modifier = Modifier
                     .size(16.dp)
@@ -914,14 +965,14 @@ private fun TaskSessionCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
                     TextButton(
-                        text = "复制",
+                        text = stringResource(R.string.wb_common_copy),
                         minWidth = 0.dp,
                         minHeight = 32.dp,
                         insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         onClick = onCopy,
                     )
                     TextButton(
-                        text = "重新执行",
+                        text = stringResource(R.string.wb_logs_rerun),
                         minWidth = 0.dp,
                         minHeight = 32.dp,
                         colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -949,7 +1000,7 @@ private fun LogDetailSheet(
         show = entry != null,
         backdrop = backdrop,
         progressiveBlur = progressiveBlur,
-        title = "日志详情",
+        title = stringResource(R.string.wb_logs_detail_title),
         insideMargin = DpSize(16.dp, 0.dp),
         onDismissRequest = onDismiss,
         onDismissFinished = { if (entry == null) shown = null },
@@ -1005,9 +1056,9 @@ private fun LogDetailSheet(
                     }
                 }
 
-                DetailMetaRow(label = "时间", value = LogExporter.formatTimestamp(item.timestamp))
+                DetailMetaRow(label = stringResource(R.string.wb_logs_detail_time), value = LogExporter.formatTimestamp(item.timestamp))
                 if (item.uidPid.isNotBlank()) {
-                    DetailMetaRow(label = "进程", value = item.uidPid)
+                    DetailMetaRow(label = stringResource(R.string.wb_logs_detail_process), value = item.uidPid)
                 }
 
                 Box(
@@ -1031,7 +1082,7 @@ private fun LogDetailSheet(
                 }
 
                 TextButton(
-                    text = "复制",
+                    text = stringResource(R.string.wb_common_copy),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                     onClick = { onCopy(item) },
                     modifier = Modifier.fillMaxWidth(),
@@ -1096,11 +1147,13 @@ private fun EmptyLogsCard(
                 color = scheme.onSurface,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
             )
             Text(
                 text = subtitle,
                 color = scheme.onSurfaceSecondary,
                 fontSize = 13.sp,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -1159,14 +1212,17 @@ private fun highlightKeyword(
     }
 }
 
-private fun sessionStatusLabel(status: TaskSessionStatus): String = when (status) {
-    TaskSessionStatus.Running -> "运行中"
-    TaskSessionStatus.WaitingTakeover -> "待接管"
-    TaskSessionStatus.WaitingConfirmation -> "待确认"
-    TaskSessionStatus.Completed -> "已完成"
-    TaskSessionStatus.Failed -> "失败"
-    TaskSessionStatus.Cancelled -> "已取消"
-}
+@Composable
+private fun sessionStatusLabel(status: TaskSessionStatus): String = stringResource(
+    when (status) {
+        TaskSessionStatus.Running -> R.string.wb_status_running
+        TaskSessionStatus.WaitingTakeover -> R.string.wb_status_waiting_takeover
+        TaskSessionStatus.WaitingConfirmation -> R.string.wb_status_waiting_confirmation
+        TaskSessionStatus.Completed -> R.string.wb_status_completed
+        TaskSessionStatus.Failed -> R.string.wb_status_failed
+        TaskSessionStatus.Cancelled -> R.string.wb_status_cancelled
+    },
+)
 
 private fun formatSessionTime(epochMs: Long): String =
     SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(epochMs))

@@ -91,6 +91,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -222,14 +223,14 @@ fun AboutScreen(
         try {
             context.startActivity(intent)
         } catch (_: Throwable) {
-            Toast.makeText(context, "无法打开链接", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.st_about_cannot_open_link), Toast.LENGTH_SHORT).show()
         }
     }
 
     fun copyText(label: String, text: String) {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         cm.setPrimaryClip(ClipData.newPlainText(label, text))
-        Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.st_copied), Toast.LENGTH_SHORT).show()
     }
 
     fun checkForUpdates() {
@@ -241,7 +242,11 @@ fun AboutScreen(
                     availableRelease = result.release
                 }
                 is UpdateCheckResult.UpToDate -> {
-                    Toast.makeText(context, "当前已是最新版本 (${result.latestTag})", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.st_about_up_to_date, result.latestTag),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
                 is UpdateCheckResult.Failed -> {
                     Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
@@ -289,7 +294,7 @@ fun AboutScreen(
         GlassDialog(
             show = pendingRelease != null,
             backdrop = dialogBackdrop,
-            title = pendingRelease?.let { "发现新版本 ${it.tagName}" }.orEmpty(),
+            title = pendingRelease?.let { stringResource(R.string.st_about_new_version_title, it.tagName) }.orEmpty(),
             summary = "",
             onDismissRequest = { availableRelease = null },
         ) {
@@ -308,8 +313,8 @@ fun AboutScreen(
                 )
             }
             NekoGlassDialogActions(
-                cancelText = "稍后",
-                confirmText = "前往下载",
+                cancelText = stringResource(R.string.st_about_later),
+                confirmText = stringResource(R.string.st_about_download),
                 onCancel = { availableRelease = null },
                 onConfirm = {
                     val url = pendingRelease?.downloadUrl
@@ -470,21 +475,21 @@ private fun AboutMainContent(
                             Spacer(modifier = Modifier.height(14.dp))
                             StackedInfoField(
                                 value = BuildConfig.BUILD_TYPE,
-                                label = "构建类型",
+                                label = stringResource(R.string.st_about_build_type),
                                 valueColor = scheme.onSurface,
                                 labelColor = scheme.onSurfaceVariantSummary,
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             StackedInfoField(
                                 value = BuildConfig.APPLICATION_ID,
-                                label = "包名",
+                                label = stringResource(R.string.st_about_package_name),
                                 valueColor = scheme.onSurface,
                                 labelColor = scheme.onSurfaceVariantSummary,
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             StackedInfoField(
                                 value = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-                                label = "Android 版本",
+                                label = stringResource(R.string.st_about_android_version),
                                 valueColor = scheme.onSurface,
                                 labelColor = scheme.onSurfaceVariantSummary,
                             )
@@ -494,7 +499,7 @@ private fun AboutMainContent(
 
                 item(key = "author_header") {
                     Text(
-                        text = "开发",
+                        text = stringResource(R.string.st_about_developer),
                         color = scheme.onSurfaceVariantSummary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -527,7 +532,7 @@ private fun AboutMainContent(
 
                 item(key = "other_header") {
                     Text(
-                        text = "其他",
+                        text = stringResource(R.string.st_about_other),
                         color = scheme.onSurfaceVariantSummary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -544,29 +549,29 @@ private fun AboutMainContent(
                             .padding(bottom = 20.dp),
                     ) {
                         LinkActionRow(
-                            title = "项目地址",
-                            summary = "本项目基于 GPL-3.0 协议开源",
+                            title = stringResource(R.string.st_about_repository),
+                            summary = stringResource(R.string.st_about_repository_summary),
                             titleColor = scheme.onSurface,
                             summaryColor = scheme.onSurfaceVariantSummary,
                             onClick = { onOpenUrl("https://github.com/Jelly10086/Nekodive") },
                         )
                         LinkActionRow(
-                            title = "检查更新",
-                            summary = if (isCheckingUpdate) "正在检查…" else null,
+                            title = stringResource(R.string.st_about_check_updates),
+                            summary = if (isCheckingUpdate) stringResource(R.string.st_about_checking_updates) else null,
                             titleColor = scheme.onSurface,
                             summaryColor = scheme.onSurfaceVariantSummary,
                             enabled = !isCheckingUpdate,
                             onClick = onCheckForUpdates,
                         )
                         LinkActionRow(
-                            title = "版本发布",
+                            title = stringResource(R.string.st_about_releases),
                             summary = null,
                             titleColor = scheme.onSurface,
                             summaryColor = scheme.onSurfaceVariantSummary,
                             onClick = { onOpenUrl("https://github.com/Jelly10086/Nekodive/releases") },
                         )
                         LinkActionRow(
-                            title = "致谢",
+                            title = stringResource(R.string.st_about_acknowledgements),
                             summary = null,
                             titleColor = scheme.onSurface,
                             summaryColor = scheme.onSurfaceVariantSummary,
@@ -591,7 +596,7 @@ private fun AboutMainContent(
         }
 
         AboutFloatingTopBar(
-            title = "关于",
+            title = stringResource(R.string.st_item_about),
             surfaceColor = surfaceColor,
             scrimAlpha = topBarScrimAlpha,
             titleAlpha = topBarTitleAlpha,
@@ -650,7 +655,7 @@ private fun AboutCreditsSubPage(
             ) {
                 item(key = "credits_intro") {
                     Text(
-                        text = "Nekodive 使用了以下项目的部分或全部内容，感谢这些项目的开发者提供的大力支持（排名顺序不分先后）",
+                        text = stringResource(R.string.st_about_credits_intro),
                         color = scheme.onSurfaceVariantSummary,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
@@ -681,7 +686,7 @@ private fun AboutCreditsSubPage(
         }
 
         AboutFloatingTopBar(
-            title = "致谢",
+            title = stringResource(R.string.st_about_acknowledgements),
             surfaceColor = surfaceColor,
             scrimAlpha = if (listState.canScrollBackward) 0.96f else 0f,
             titleAlpha = 1f,
@@ -922,7 +927,7 @@ private fun AboutFloatingTopBar(
                 ) {
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
-                        contentDescription = "返回",
+                        contentDescription = stringResource(R.string.st_back),
                         modifier = Modifier.size(28.dp),
                         tint = MiuixTheme.colorScheme.onSurface,
                     )

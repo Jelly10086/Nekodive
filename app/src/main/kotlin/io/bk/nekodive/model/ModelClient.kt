@@ -3,9 +3,11 @@
 
 package io.bk.nekodive.model
 
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.ApiProtocol
 import io.bk.nekodive.data.provider.ProviderModel
 import io.bk.nekodive.data.provider.ProviderSetting
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.auth.ProviderCredentials
 import io.bk.nekodive.model.provider.AnthropicMessagesClient
 import io.bk.nekodive.model.provider.GeminiGenerateContentClient
@@ -18,7 +20,7 @@ import io.bk.nekodive.model.provider.RemoteModelFetcher
 import io.bk.nekodive.model.provider.defaultProviderHttpClient
 import okhttp3.OkHttpClient
 
-/** 模型调用入口：按协议分发对话请求，并提供连接测试与远端模型目录。 */
+/** Model entry point: dispatches turns by protocol, tests connections, and fetches remote model catalogs. */
 class ModelClient(
     val credentials: ProviderCredentials,
     val httpClient: OkHttpClient = defaultProviderHttpClient(),
@@ -37,7 +39,19 @@ class ModelClient(
         val provider = request.target.provider
         if (!credentials.hasCredential(provider)) {
             throw ProviderRequestException(
-                if (provider.authMode.isAccount) "请先登录 ${provider.name} 账号" else "请先为 ${provider.name} 填写 API Key",
+                if (provider.authMode.isAccount) {
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_model_err_sign_in_required,
+                        "Please sign in to your %1\$s account first",
+                        provider.name,
+                    )
+                } else {
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_model_err_api_key_required,
+                        "Please enter an API key for %1\$s first",
+                        provider.name,
+                    )
+                },
             )
         }
         val systemPrompt = listOfNotNull(
@@ -50,18 +64,31 @@ class ModelClient(
     suspend fun fetchModels(provider: ProviderSetting): List<ProviderModel> = modelFetcher.fetch(provider)
 
     /**
-     * 返回面向用户的测试结果描述，失败时抛出 [ProviderRequestException]。
-     * [apiKeyOverride] 用于测试尚未保存的草稿 API Key。
+     * Returns a user-facing connection test summary, or throws [ProviderRequestException] on failure.
+     * [apiKeyOverride] tests an unsaved draft API key.
      */
     suspend fun testConnection(provider: ProviderSetting, apiKeyOverride: String? = null): String {
         if (provider.effectiveProtocol == ApiProtocol.GEMINI_VERTEX_AI) {
             val model = provider.firstEnabledModel()
-                ?: throw ProviderRequestException("请先在模型页添加至少一个 Vertex AI 模型")
+                ?: throw ProviderRequestException(
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_model_err_vertex_add_model,
+                        "Please add at least one Vertex AI model on the Models tab first",
+                    ),
+                )
             modelFetcher.testVertex(provider, model, apiKeyOverride)
-            return "连接成功，${model.modelId} 可用"
+            return AppLocaleManager.stringOrFallback(
+                R.string.rt_model_test_vertex_ok,
+                "Connected; %1\$s is available",
+                model.modelId,
+            )
         }
         val models = modelFetcher.fetch(provider, apiKeyOverride)
-        return "连接成功，获取到 ${models.size} 个模型"
+        return AppLocaleManager.stringOrFallback(
+            R.string.rt_model_test_models_ok,
+            "Connected; fetched %1\$d models",
+            models.size,
+        )
     }
 
     private fun clientFor(protocol: ApiProtocol): ProtocolClient = when (protocol) {

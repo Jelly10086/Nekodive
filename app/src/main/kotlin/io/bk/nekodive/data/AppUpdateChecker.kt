@@ -4,6 +4,8 @@
 package io.bk.nekodive.data
 
 import io.bk.nekodive.BuildConfig
+import io.bk.nekodive.R
+import io.bk.nekodive.i18n.AppLocaleManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -62,15 +64,28 @@ object AppUpdateChecker {
             try {
                 client.newCall(request).execute().use { response ->
                     when (response.code) {
-                        404 -> return@withContext UpdateCheckResult.Failed("暂无已发布版本")
+                        404 -> return@withContext UpdateCheckResult.Failed(
+                            AppLocaleManager.stringOrFallback(R.string.update_no_release, "No releases published yet"),
+                        )
                         403, 429 -> return@withContext checkViaWebRedirect(currentVersion)
                     }
                     if (!response.isSuccessful) {
-                        return@withContext UpdateCheckResult.Failed("检查更新失败（${response.code}）")
+                        return@withContext UpdateCheckResult.Failed(
+                            AppLocaleManager.stringOrFallback(
+                                R.string.update_check_failed_code,
+                                "Update check failed (%d)",
+                                response.code,
+                            ),
+                        )
                     }
                     val body = response.body.string()
                     val release = parseRelease(body)
-                        ?: return@withContext UpdateCheckResult.Failed("版本信息解析失败")
+                        ?: return@withContext UpdateCheckResult.Failed(
+                            AppLocaleManager.stringOrFallback(
+                                R.string.update_parse_failed,
+                                "Failed to parse release info",
+                            ),
+                        )
 
                     if (isNewerVersion(release.tagName, currentVersion)) {
                         UpdateCheckResult.UpdateAvailable(release)
@@ -79,7 +94,12 @@ object AppUpdateChecker {
                     }
                 }
             } catch (_: Throwable) {
-                UpdateCheckResult.Failed("检查更新失败，请检查网络")
+                UpdateCheckResult.Failed(
+                    AppLocaleManager.stringOrFallback(
+                        R.string.update_check_failed_network,
+                        "Update check failed. Please check your network.",
+                    ),
+                )
             }
         }
 
@@ -96,14 +116,23 @@ object AppUpdateChecker {
                 val idx = location.indexOf(marker)
                 if (idx == -1) {
                     return if (response.code == 404 || location.endsWith("/releases")) {
-                        UpdateCheckResult.Failed("暂无已发布版本")
+                        UpdateCheckResult.Failed(
+                            AppLocaleManager.stringOrFallback(R.string.update_no_release, "No releases published yet"),
+                        )
                     } else {
-                        UpdateCheckResult.Failed("请求过于频繁，请稍后重试")
+                        UpdateCheckResult.Failed(
+                            AppLocaleManager.stringOrFallback(
+                                R.string.update_rate_limited,
+                                "Too many requests. Please try again later.",
+                            ),
+                        )
                     }
                 }
                 val tag = location.substring(idx + marker.length).substringBefore('?').substringBefore('#').trim()
                 if (tag.isEmpty()) {
-                    return UpdateCheckResult.Failed("暂无已发布版本")
+                    return UpdateCheckResult.Failed(
+                        AppLocaleManager.stringOrFallback(R.string.update_no_release, "No releases published yet"),
+                    )
                 }
                 val pageUrl = if (location.startsWith("http")) location else "https://github.com$location"
                 if (isNewerVersion(tag, currentVersion)) {
@@ -121,7 +150,12 @@ object AppUpdateChecker {
                 }
             }
         } catch (_: Throwable) {
-            UpdateCheckResult.Failed("请求过于频繁，请稍后重试")
+            UpdateCheckResult.Failed(
+                AppLocaleManager.stringOrFallback(
+                    R.string.update_rate_limited,
+                    "Too many requests. Please try again later.",
+                ),
+            )
         }
     }
 

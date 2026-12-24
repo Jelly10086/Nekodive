@@ -18,9 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.data.provider.ApiProtocol
@@ -89,11 +91,19 @@ fun ProviderModelEditScreen(
     var showDelete by remember { mutableStateOf(false) }
 
     val contextValue = contextText.trim().takeIf(String::isNotEmpty)?.toIntOrNull()
-    val contextError = if (contextText.isNotBlank() && (contextValue == null || contextValue <= 0)) "上下文长度必须是正整数" else null
+    val contextError = if (contextText.isNotBlank() && (contextValue == null || contextValue <= 0)) {
+        stringResource(R.string.st_model_error_context_positive)
+    } else {
+        null
+    }
     val maxOutputValue = maxOutputText.trim().takeIf(String::isNotEmpty)?.toIntOrNull()
-    val maxOutputError = if (maxOutputText.isNotBlank() && (maxOutputValue == null || maxOutputValue <= 0)) "最大输出必须是正整数" else null
+    val maxOutputError = if (maxOutputText.isNotBlank() && (maxOutputValue == null || maxOutputValue <= 0)) {
+        stringResource(R.string.st_model_error_max_output_positive)
+    } else {
+        null
+    }
     val baseUrlError = if (baseUrlOverride.isNotBlank() && !ProviderUrls.isValidHttpBaseUrl(baseUrlOverride)) {
-        "Base URL 必须是有效的 HTTP(S) 地址"
+        stringResource(R.string.st_prov_error_invalid_base_url)
     } else {
         null
     }
@@ -129,17 +139,21 @@ fun ProviderModelEditScreen(
     )
 
     NekoScaffoldPage(
-        title = if (isNew) "添加模型" else initial.displayName,
+        title = if (isNew) stringResource(R.string.st_model_add_title) else initial.displayName,
         onBack = onBack,
         modifier = Modifier.imePadding(),
         actions = {
             NekoTopBarActionButton(
                 icon = MiuixIcons.Symbol.Ok,
-                contentDescription = "保存",
+                contentDescription = stringResource(R.string.st_save),
                 enabled = canSave,
                 onClick = {
                     val saved = settingsRepository.saveModel(provider.id, buildModel())
-                    Toast.makeText(context, "已保存 ${saved.displayName}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.st_model_saved_toast, saved.displayName),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                     onBack()
                 },
             )
@@ -148,12 +162,13 @@ fun ProviderModelEditScreen(
             GlassDialog(
                 show = showDelete,
                 backdrop = backdrop,
-                title = "删除模型",
-                summary = "确定删除「${initial.displayName}」吗？无法撤销。",
+                title = stringResource(R.string.st_model_delete_title),
+                summary = stringResource(R.string.st_model_delete_summary, initial.displayName),
                 onDismissRequest = { showDelete = false },
             ) {
                 NekoGlassDialogActions(
-                    confirmText = "删除",
+                    cancelText = stringResource(R.string.st_cancel),
+                    confirmText = stringResource(R.string.st_delete),
                     destructive = true,
                     onCancel = { showDelete = false },
                     onConfirm = {
@@ -166,12 +181,12 @@ fun ProviderModelEditScreen(
         },
     ) {
         item(key = "basic") {
-            ProviderSection(title = "基本信息") {
+            ProviderSection(title = stringResource(R.string.st_model_section_basic)) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     ProviderTextField(
                         value = displayName,
                         onValueChange = { displayName = it },
-                        label = "显示名称",
+                        label = stringResource(R.string.st_model_field_display_name),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -181,41 +196,41 @@ fun ProviderModelEditScreen(
                             if (displayName.isBlank() || displayName == modelId) displayName = it
                             modelId = it
                         },
-                        label = "模型 ID",
+                        label = stringResource(R.string.st_model_field_id),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (duplicate) FieldError("该提供商已存在相同模型 ID")
+                    if (duplicate) FieldError(stringResource(R.string.st_model_error_duplicate_id))
                     Spacer(modifier = Modifier.height(12.dp))
                     ProviderTextField(
                         value = contextText,
                         onValueChange = { contextText = it },
-                        label = "上下文长度（tokens）",
+                        label = stringResource(R.string.st_model_field_context_length),
                         digitsOnly = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     FieldHint(
-                        contextError ?: contextValue?.let { "约 ${formatTokenCount(it)}" }
-                            ?: "留空自动估算",
+                        contextError ?: contextValue?.let { stringResource(R.string.st_model_context_approx, formatTokenCount(it)) }
+                            ?: stringResource(R.string.st_model_context_auto_hint),
                         isError = contextError != null,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     ProviderTextField(
                         value = maxOutputText,
                         onValueChange = { maxOutputText = it },
-                        label = "最大输出（tokens）",
+                        label = stringResource(R.string.st_model_field_max_output),
                         digitsOnly = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     maxOutputError?.let { FieldError(it) }
                 }
                 SwitchPreference(
-                    title = "启用",
+                    title = stringResource(R.string.st_enable),
                     checked = enabled,
                     onCheckedChange = { enabled = it },
                 )
                 SwitchPreference(
-                    title = "视觉输入",
-                    summary = "关闭后仅读取控件树",
+                    title = stringResource(R.string.st_model_vision_title),
+                    summary = stringResource(R.string.st_model_vision_summary),
                     checked = vision,
                     onCheckedChange = { vision = it },
                 )
@@ -223,14 +238,16 @@ fun ProviderModelEditScreen(
         }
 
         item(key = "thinking") {
-            ProviderSection(title = "思考") {
+            ProviderSection(title = stringResource(R.string.st_model_section_thinking)) {
                 SwitchPreference(
-                    title = "支持思考",
-                    summary = when {
-                        reasoningOverridden -> "已手动设置"
-                        initial.reasoning == true -> "自动识别：支持"
-                        else -> "自动识别：不支持"
-                    },
+                    title = stringResource(R.string.st_model_supports_thinking),
+                    summary = stringResource(
+                        when {
+                            reasoningOverridden -> R.string.st_model_thinking_manual
+                            initial.reasoning == true -> R.string.st_model_thinking_auto_supported
+                            else -> R.string.st_model_thinking_auto_unsupported
+                        },
+                    ),
                     checked = reasoning,
                     onCheckedChange = {
                         reasoningOverridden = true
@@ -239,7 +256,7 @@ fun ProviderModelEditScreen(
                 )
                 if (reasoning) {
                     EffortCheckRow(
-                        title = "允许关闭思考",
+                        title = stringResource(R.string.st_model_allow_disable_thinking),
                         checked = canDisable,
                         onToggle = {
                             reasoningOverridden = true
@@ -257,14 +274,17 @@ fun ProviderModelEditScreen(
                         )
                     }
                     Text(
-                        text = "未勾选时仅提供默认档位",
+                        text = stringResource(R.string.st_model_effort_hint),
                         style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
                 if (reasoningOverridden) {
-                    BasicComponent(title = "恢复自动识别", onClick = ::resetReasoning)
+                    BasicComponent(
+                        title = stringResource(R.string.st_model_reset_thinking),
+                        onClick = ::resetReasoning,
+                    )
                 }
             }
         }
@@ -272,10 +292,11 @@ fun ProviderModelEditScreen(
         if (allowProtocolOverride) {
             item(key = "protocol") {
                 val options = listOf<ApiProtocol?>(null) + ApiProtocol.MODEL_OVERRIDABLE
-                ProviderSection(title = "请求协议") {
+                val followProviderLabel = stringResource(R.string.st_model_follow_provider)
+                ProviderSection(title = stringResource(R.string.st_model_section_protocol)) {
                     GlassDropdownPreference(
-                        title = "协议",
-                        items = options.map { it?.displayName ?: "跟随提供商" },
+                        title = stringResource(R.string.st_prov_protocol),
+                        items = options.map { it?.displayName ?: followProviderLabel },
                         selectedIndex = options.indexOf(protocolOverride).coerceAtLeast(0),
                         backdrop = null,
                         onSelectedIndexChange = { index -> protocolOverride = options.getOrNull(index) },
@@ -285,7 +306,7 @@ fun ProviderModelEditScreen(
                             ProviderTextField(
                                 value = baseUrlOverride,
                                 onValueChange = { baseUrlOverride = it },
-                                label = "Base URL（选填）",
+                                label = stringResource(R.string.st_model_field_base_url_optional),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             val preview = ProviderUrls.previewInferenceUrl(
@@ -306,7 +327,7 @@ fun ProviderModelEditScreen(
 
         item(key = "custom_body") {
             ProviderCustomBodyEditor(
-                title = "模型请求体",
+                title = stringResource(R.string.st_model_section_custom_body),
                 json = bodyJson,
                 expanded = bodyExpanded,
                 enabled = true,
@@ -318,7 +339,7 @@ fun ProviderModelEditScreen(
         if (!isNew) {
             item(key = "delete") {
                 TextButton(
-                    text = "删除模型",
+                    text = stringResource(R.string.st_model_delete_title),
                     colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
                     onClick = { showDelete = true },
                     modifier = Modifier

@@ -1,6 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nekodive</string>
-    <string name="accessibility_service_label">Nekodive 无障碍引擎</string>
-    <string name="accessibility_service_description">提供实时控件树增量观测、焦点校验、敏感页接管监测与触控手势执行。</string>
+    <string name="accessibility_service_label">Nekodive Accessibility Engine</string>
+    <string name="accessibility_service_description">Provides real-time UI tree observation, focus verification, sensitive screen takeover detection, and touch gesture execution.</string>
+
+    <!-- Language -->
+    <string name="language_follow_system">Follow system</string>
+
+    <!-- Overlay & voice status -->
+    <string name="overlay_capsule_listening">Listening</string>
+    <string name="overlay_capsule_idle">Idle</string>
+    <string name="overlay_capsule_transcribing">Transcribing…</string>
+
+    <!-- MainActivity toasts & conversation actions -->
+    <string name="toast_mic_permission_required">Microphone permission is required</string>
+    <string name="toast_overlay_permission_required">Overlay permission is required</string>
+    <string name="toast_preview_started">Preview started</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_unarchive">Unarchive</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_save">Save</string>
+    <string name="toast_archived">Archived</string>
+    <string name="toast_unarchived">Unarchived</string>
+    <string name="toast_deleted">Deleted</string>
+    <string name="dialog_rename_conversation_title">Rename conversation</string>
+    <string name="dialog_rename_conversation_label">Conversation title</string>
+    <string name="dialog_delete_conversation_title">Delete conversation</string>
+    <string name="dialog_delete_conversation_summary">Delete \"%1$s\"? This cannot be undone.</string>
+
+    <!-- Conversation & updates -->
+    <string name="conversation_default_title">New chat</string>
+    <string name="update_no_release">No releases published yet</string>
+    <string name="update_check_failed_code">Update check failed (%1$d)</string>
+    <string name="update_parse_failed">Failed to parse release info</string>
+    <string name="update_check_failed_network">Update check failed. Please check your network.</string>
+    <string name="update_rate_limited">Too many requests. Please try again later.</string>
+
+    <!-- Providers & protocols -->
+    <string name="protocol_summary_gemini_ai_studio">Google AI Studio API</string>
+    <string name="protocol_summary_vertex_express">Vertex AI Express Mode</string>
+    <string name="speed_tier_standard">Standard</string>
+    <string name="provider_name_bailian">Alibaba Bailian</string>
+    <string name="provider_name_volcengine">Volcengine Ark</string>
+    <string name="provider_name_zhipu">Zhipu AI</string>
+    <string name="provider_name_hunyuan">Tencent Hunyuan</string>
+    <string name="provider_name_siliconflow">SiliconFlow</string>
 </resources>

@@ -3,6 +3,8 @@
 
 package io.bk.nekodive.ui.screens.settings.providers
 
+import android.content.Context
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.AccountProfile
 import io.bk.nekodive.data.provider.ApiProtocol
 import io.bk.nekodive.data.provider.BuiltinProviders
@@ -13,7 +15,7 @@ import io.bk.nekodive.model.provider.CustomBody
 import io.bk.nekodive.model.provider.CustomHeaders
 import io.bk.nekodive.model.provider.ProviderUrls
 
-/** 配置页的可编辑草稿；保存前不会影响已生效的服务商配置。 */
+/** Editable draft on the provider config tab; does not affect active settings until saved. */
 internal data class ProviderConfigDraft(
     val name: String,
     val baseUrl: String,
@@ -51,7 +53,7 @@ internal data class ProviderConfigDraft(
         baseUrl = BuiltinProviders.switchBaseUrlForProtocol(builtinId, baseUrl, next),
     )
 
-    /** 切回 API Key 时恢复该服务商原本的地址与协议，账号登录则使用绑定的官方地址。 */
+    /** Restores the provider's original endpoint and protocol when switching back to API key auth, or uses the official profile for account auth. */
     fun withAuthMode(mode: ProviderAuthMode, provider: ProviderSetting): ProviderConfigDraft {
         val profile = AccountProfile.forAuthMode(mode)
         if (profile != null) return copy(authMode = mode, baseUrl = profile.baseUrl, protocol = profile.protocol)
@@ -66,10 +68,12 @@ internal data class ProviderConfigDraft(
         return copy(authMode = mode, baseUrl = original.baseUrl, protocol = original.protocol)
     }
 
-    fun validate(): String? {
-        if (name.isBlank()) return "名称不能为空"
+    fun validate(context: Context): String? {
+        if (name.isBlank()) return context.getString(R.string.st_prov_error_name_empty)
         if (!isAccount) {
-            if (!ProviderUrls.isValidHttpBaseUrl(baseUrl)) return "Base URL 必须是有效的 HTTP(S) 地址"
+            if (!ProviderUrls.isValidHttpBaseUrl(baseUrl)) {
+                return context.getString(R.string.st_prov_error_invalid_base_url)
+            }
             if (protocol.isVertexAi) ProviderUrls.validateVertex(baseUrl, vertexProject, vertexLocation)?.let { return it }
         }
         CustomHeaders.validationError(headers)?.let { return it }
@@ -91,7 +95,7 @@ internal data class ProviderConfigDraft(
             customBodyJson = CustomBody.format(provider.customBody),
         )
 
-        /** 新建自定义服务商的初始草稿。 */
+        /** Initial blank template for creating a custom provider. */
         fun blank(): ProviderSetting = ProviderSetting(
             id = "",
             name = "",

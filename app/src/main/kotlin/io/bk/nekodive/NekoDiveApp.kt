@@ -3,12 +3,14 @@
 
 package io.bk.nekodive
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import io.bk.nekodive.agent.AgentOrchestrator
@@ -22,19 +24,31 @@ import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.data.TaskLogRepository
 import io.bk.nekodive.engine.ExecutionRouter
 import io.bk.nekodive.engine.PermissionHealthRepository
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.mcp.McpServer
 import io.bk.nekodive.model.ModelClient
 import io.bk.nekodive.model.auth.ProviderCredentials
+import io.bk.nekodive.model.skydive.SkydiveSessionBus
 import io.bk.nekodive.overlay.OverlayStateBus
 import io.bk.nekodive.ui.kit.components.AgentCapsuleState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 class NekoDiveApp : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val _keepScreenOnActive = MutableStateFlow(false)
+    val keepScreenOnActive: StateFlow<Boolean> = _keepScreenOnActive.asStateFlow()
+
+    private var screenWakeLock: PowerManager.WakeLock? = null
 
     lateinit var settingsRepository: SettingsRepository
         private set
@@ -65,6 +79,7 @@ class NekoDiveApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLocaleManager.init(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching { HiddenApiBypass.addHiddenApiExemptions("") }.onFailure { }
         }
@@ -134,6 +149,7 @@ class NekoDiveApp : Application() {
 
         wireVisualAndOverlayCallbacks()
         observeSettingsSync()
+        observeKeepScreenOnSync()
         observeVoiceOverlaySync()
     }
 
@@ -146,7 +162,7 @@ class NekoDiveApp : Application() {
         val captureNativeWav = speechTranscriber.shouldAttachNativeWav(settings)
         OverlayStateBus.updateCapsule(
             state = AgentCapsuleState.Listening,
-            label = "正在聆听",
+            label = AppLocaleManager.string(this, R.string.overlay_capsule_listening),
             visible = true,
         )
         voiceInputController.startListening(
@@ -163,7 +179,7 @@ class NekoDiveApp : Application() {
             } else if (!agentOrchestrator.state.value.isRunning) {
                 OverlayStateBus.updateCapsule(
                     state = AgentCapsuleState.Idle,
-                    label = "等待中",
+                    label = AppLocaleManager.string(this, R.string.overlay_capsule_idle),
                     visible = OverlayStateBus.state.value.capsuleVisible,
                 )
             }
@@ -184,7 +200,7 @@ class NekoDiveApp : Application() {
 
         OverlayStateBus.onCapsuleAction = {
             val isTaskRunning = agentOrchestrator.state.value.isRunning ||
-                io.bk.nekodive.model.skydive.SkydiveSessionBus.active.value
+                SkydiveSessionBus.active.value
             when (OverlayStateBus.state.value.capsuleState) {
                 AgentCapsuleState.Working -> {
                     voiceInputController.stopListening()
@@ -204,7 +220,7 @@ class NekoDiveApp : Application() {
                     } else {
                         OverlayStateBus.updateCapsule(
                             state = AgentCapsuleState.Idle,
-                            label = "等待中",
+                            label = AppLocaleManager.string(this, R.string.overlay_capsule_idle),
                             visible = OverlayStateBus.state.value.capsuleVisible,
                         )
                     }
@@ -259,13 +275,52 @@ class NekoDiveApp : Application() {
         }
     }
 
+    private fun observeKeepScreenOnSync() {
+        appScope.launch {
+            combine(
+                settingsRepository.settings,
+                agentOrchestrator.state,
+                SkydiveSessionBus.active,
+            ) { settings, agentState, skydiveActive ->
+                settings.keepScreenOnWhileRunning && (agentState.isRunning || skydiveActive)
+            }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    applyKeepScreenOn(enabled)
+                }
+        }
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun applyKeepScreenOn(enabled: Boolean) {
+        _keepScreenOnActive.value = enabled
+        if (enabled) {
+            val wakeLock = screenWakeLock ?: runCatching {
+                @Suppress("DEPRECATION")
+                getSystemService(PowerManager::class.java)
+                    ?.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, WAKE_LOCK_TAG)
+                    ?.apply { setReferenceCounted(false) }
+            }.getOrNull()?.also { screenWakeLock = it }
+            if (wakeLock != null && !wakeLock.isHeld) {
+                runCatching { wakeLock.acquire() }
+            }
+        } else {
+            screenWakeLock?.let { wakeLock ->
+                if (wakeLock.isHeld) {
+                    runCatching { wakeLock.release() }
+                }
+            }
+        }
+    }
+
     private fun observeVoiceOverlaySync() {
         appScope.launch {
             voiceInputController.state.collect { voiceState ->
                 val overlay = OverlayStateBus.state.value
                 if (!overlay.serviceRunning) return@collect
                 if (voiceState.isListening) {
-                    val label = voiceState.partialText.trim().ifEmpty { "正在聆听" }
+                    val label = voiceState.partialText.trim()
+                        .ifEmpty { AppLocaleManager.string(this@NekoDiveApp, R.string.overlay_capsule_listening) }
                     OverlayStateBus.updateCapsule(
                         state = AgentCapsuleState.Listening,
                         label = label,
@@ -274,7 +329,7 @@ class NekoDiveApp : Application() {
                 } else if (voiceState.isTranscribing) {
                     OverlayStateBus.updateCapsule(
                         state = AgentCapsuleState.Listening,
-                        label = "转写中...",
+                        label = AppLocaleManager.string(this@NekoDiveApp, R.string.overlay_capsule_transcribing),
                         visible = overlay.capsuleVisible,
                     )
                 } else if (overlay.capsuleState == AgentCapsuleState.Listening) {
@@ -291,7 +346,7 @@ class NekoDiveApp : Application() {
                     } else {
                         OverlayStateBus.updateCapsule(
                             state = AgentCapsuleState.Idle,
-                            label = "等待中",
+                            label = AppLocaleManager.string(this@NekoDiveApp, R.string.overlay_capsule_idle),
                             visible = overlay.capsuleVisible,
                         )
                     }
@@ -301,6 +356,8 @@ class NekoDiveApp : Application() {
     }
 
     companion object {
+        private const val WAKE_LOCK_TAG = "Nekodive:KeepScreenOn"
+
         fun from(context: Context): NekoDiveApp = context.applicationContext as NekoDiveApp
     }
 }

@@ -11,6 +11,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import io.bk.nekodive.R
 import io.bk.nekodive.data.HitokotoClient
 import io.bk.nekodive.data.HitokotoQuote
 import io.bk.nekodive.model.AttachedImage
@@ -108,10 +110,12 @@ import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.ConfirmationMode
 import io.bk.nekodive.data.DisplayTarget
 import io.bk.nekodive.data.provider.AccountProfile
+import io.bk.nekodive.data.provider.BuiltinProviders
 import io.bk.nekodive.data.provider.ProviderModelTarget
 import io.bk.nekodive.data.provider.ProviderSetting
 import io.bk.nekodive.data.provider.ReasoningEffort
 import io.bk.nekodive.data.provider.SpeedTier
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.skydive.SkydiveModels
 import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.data.TaskSessionLog
@@ -301,13 +305,13 @@ fun WorkbenchScreen(
     } else {
         SpeedTier.STANDARD
     }
-    val modelShortName = activeTarget?.model?.displayName ?: "未配置模型"
+    val modelShortName = activeTarget?.model?.displayName ?: stringResource(R.string.wb_model_unconfigured)
     val thinkingShortLabel = when {
         thinkingLevels.isEmpty() -> ""
-        settings.adaptiveThinking && activeTarget?.isSkydiveModel == false -> "Auto"
+        settings.adaptiveThinking && activeTarget?.isSkydiveModel == false -> stringResource(R.string.wb_thinking_auto)
         else -> settings.effectiveReasoningEffort().label
     }
-    var hitokoto by remember { mutableStateOf(HitokotoClient.loadCached(context)) }
+    var hitokoto by remember(settings.appLanguage) { mutableStateOf(HitokotoClient.loadCached(context)) }
     var fetchingHitokoto by remember { mutableStateOf(false) }
 
     fun refreshHitokoto() {
@@ -324,7 +328,7 @@ fun WorkbenchScreen(
         }
     }
 
-    LaunchedEffect(isIdleView) {
+    LaunchedEffect(isIdleView, settings.appLanguage) {
         if (isIdleView && (hitokoto == null || !HitokotoClient.isCachedForToday(context))) {
             refreshHitokoto()
         }
@@ -378,7 +382,7 @@ fun WorkbenchScreen(
         }
         if (currentAttachments.isEmpty()) {
             val finalPrompt = if (includeHint) {
-                "请先观察当前屏幕元素并执行：$trimmed"
+                AppLocaleManager.string(context, R.string.wb_prompt_observe_screen, trimmed)
             } else {
                 trimmed
             }
@@ -390,14 +394,14 @@ fun WorkbenchScreen(
                 prepareComposerAttachments(context, currentAttachments)
             }
             val basePrompt = when {
-                trimmed.isEmpty() -> "请分析并处理附带内容。"
-                includeHint -> "请先观察当前屏幕元素并执行：$trimmed"
+                trimmed.isEmpty() -> AppLocaleManager.string(context, R.string.wb_prompt_analyze_attachments)
+                includeHint -> AppLocaleManager.string(context, R.string.wb_prompt_observe_screen, trimmed)
                 else -> trimmed
             }
             val finalPrompt = if (prepared.contextBlock.isBlank()) {
                 basePrompt
             } else {
-                "$basePrompt\n\n附件信息：\n${prepared.contextBlock}"
+                AppLocaleManager.string(context, R.string.wb_prompt_attachments_block, basePrompt, prepared.contextBlock)
             }
             onSubmitTask(finalPrompt, prepared.images)
         }
@@ -500,7 +504,7 @@ fun WorkbenchScreen(
                             exit = shrinkVertically() + fadeOut(),
                         ) {
                             ManualTakeoverCard(
-                                reason = agentState.streamingReply.ifBlank { "请手动完成当前步骤" },
+                                reason = agentState.streamingReply.ifBlank { stringResource(R.string.wb_takeover_default_reason) },
                                 onResume = onResumeTakeover,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -625,7 +629,7 @@ fun WorkbenchScreen(
                 },
             ) {
                 GlassPopupItem(
-                    text = "当前屏幕",
+                    text = stringResource(R.string.wb_attach_current_screen),
                     icon = NekoIcons.ScanEye,
                     selected = attachScreenHint,
                     onClick = {
@@ -635,7 +639,7 @@ fun WorkbenchScreen(
                 )
                 PopupSectionDivider()
                 GlassPopupItem(
-                    text = "图片",
+                    text = stringResource(R.string.wb_attach_images),
                     icon = NekoIcons.Photo,
                     onClick = {
                         activePopup = WorkbenchPopup.None
@@ -643,7 +647,7 @@ fun WorkbenchScreen(
                     },
                 )
                 GlassPopupItem(
-                    text = "文件",
+                    text = stringResource(R.string.wb_attach_files),
                     icon = NekoIcons.FileText,
                     onClick = {
                         activePopup = WorkbenchPopup.None
@@ -651,7 +655,7 @@ fun WorkbenchScreen(
                     },
                 )
                 GlassPopupItem(
-                    text = "文件夹",
+                    text = stringResource(R.string.wb_attach_folder),
                     icon = NekoIcons.Folder,
                     onClick = {
                         activePopup = WorkbenchPopup.None
@@ -659,7 +663,7 @@ fun WorkbenchScreen(
                     },
                 )
                 GlassPopupItem(
-                    text = "输入路径",
+                    text = stringResource(R.string.wb_attach_enter_path),
                     icon = NekoIcons.SquarePen,
                     onClick = {
                         activePopup = WorkbenchPopup.None
@@ -674,15 +678,15 @@ fun WorkbenchScreen(
                 onDismissRequest = { activePopup = WorkbenchPopup.None },
                 anchor = confirmationAnchor,
                 backdrop = layerBackdrop,
-                sizing = GlassPopupSizing(minWidth = 216.dp, maxWidth = minOf(300.dp, popupMaxWidth)),
+                sizing = GlassPopupSizing(minWidth = 228.dp, maxWidth = minOf(310.dp, popupMaxWidth)),
                 horizontalAlignment = if (isCompactWidth) Alignment.End else Alignment.Start,
                 anchorContent = {
                     ConfirmationPillContent(mode = settings.engine.confirmationMode)
                 },
             ) {
                 GlassPopupItem(
-                    text = "按需询问",
-                    summary = "敏感操作前确认",
+                    text = stringResource(R.string.wb_confirm_mode_ask),
+                    summary = stringResource(R.string.wb_confirm_mode_ask_summary),
                     selected = settings.engine.confirmationMode == ConfirmationMode.AskWhenNeeded,
                     onClick = {
                         settingsRepository.updateEngine {
@@ -692,8 +696,8 @@ fun WorkbenchScreen(
                     },
                 )
                 GlassPopupItem(
-                    text = "自动执行",
-                    summary = "自动执行，高危操作仍需确认",
+                    text = stringResource(R.string.wb_confirm_mode_auto),
+                    summary = stringResource(R.string.wb_confirm_mode_auto_summary),
                     selected = settings.engine.confirmationMode == ConfirmationMode.AutoExecute,
                     onClick = {
                         settingsRepository.updateEngine {
@@ -703,8 +707,8 @@ fun WorkbenchScreen(
                     },
                 )
                 GlassPopupItem(
-                    text = "仅观察",
-                    summary = "只读屏幕，不执行操作",
+                    text = stringResource(R.string.wb_confirm_mode_observe),
+                    summary = stringResource(R.string.wb_confirm_mode_observe_summary),
                     selected = settings.engine.confirmationMode == ConfirmationMode.ObserveOnly,
                     onClick = {
                         settingsRepository.updateEngine {
@@ -720,7 +724,7 @@ fun WorkbenchScreen(
                 onDismissRequest = { activePopup = WorkbenchPopup.None },
                 anchor = contextAnchor,
                 backdrop = layerBackdrop,
-                sizing = GlassPopupSizing(minWidth = 248.dp, maxWidth = minOf(316.dp, popupMaxWidth)),
+                sizing = GlassPopupSizing(minWidth = 256.dp, maxWidth = minOf(320.dp, popupMaxWidth)),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 anchorContent = { ContextRingContent(usage = agentState.contextUsage) },
@@ -794,7 +798,7 @@ fun WorkbenchScreen(
                             }
                         }.filter { !it.effectiveProtocol.isVertexAi }
                         if (targets.isEmpty()) {
-                            onShowMessage("请先登录或配置模型提供商")
+                            onShowMessage(AppLocaleManager.string(context, R.string.wb_model_sync_need_provider))
                             return@ModelThinkingPopoverBody
                         }
                         coroutineScope.launch {
@@ -823,10 +827,28 @@ fun WorkbenchScreen(
                                     }
                                 }
                                 val summary = when {
-                                    totalFetched == 0 && failedCount > 0 -> "同步失败：${lastError ?: "请检查网络"}"
-                                    totalAdded > 0 -> "已同步 $totalFetched 个模型，新增 $totalAdded 个"
-                                    failedCount > 0 -> "已同步 $totalFetched 个模型（$failedCount 个提供商失败）"
-                                    else -> "已同步 $totalFetched 个模型，已是最新"
+                                    totalFetched == 0 && failedCount > 0 -> AppLocaleManager.string(
+                                        context,
+                                        R.string.wb_model_sync_failed,
+                                        lastError ?: AppLocaleManager.string(context, R.string.wb_model_sync_check_network),
+                                    )
+                                    totalAdded > 0 -> AppLocaleManager.string(
+                                        context,
+                                        R.string.wb_model_sync_added,
+                                        totalFetched,
+                                        totalAdded,
+                                    )
+                                    failedCount > 0 -> AppLocaleManager.string(
+                                        context,
+                                        R.string.wb_model_sync_partial,
+                                        totalFetched,
+                                        failedCount,
+                                    )
+                                    else -> AppLocaleManager.string(
+                                        context,
+                                        R.string.wb_model_sync_up_to_date,
+                                        totalFetched,
+                                    )
                                 }
                                 onShowMessage(summary)
                             } finally {
@@ -853,7 +875,7 @@ fun WorkbenchScreen(
                 },
             ) {
                 GlassPopupItem(
-                    text = "主屏幕",
+                    text = stringResource(R.string.wb_display_main),
                     icon = NekoIcons.Monitor,
                     selected = settings.engine.displayTarget == DisplayTarget.MainScreen,
                     onClick = {
@@ -864,13 +886,15 @@ fun WorkbenchScreen(
                     },
                 )
                 GlassPopupItem(
-                    text = "虚拟副屏",
+                    text = stringResource(R.string.wb_display_virtual),
                     icon = NekoIcons.Stack2,
-                    summary = if (permissionHealth.virtualDisplaySupported) {
-                        "在独立副屏中执行"
-                    } else {
-                        "需要 Root 权限"
-                    },
+                    summary = stringResource(
+                        if (permissionHealth.virtualDisplaySupported) {
+                            R.string.wb_display_virtual_summary
+                        } else {
+                            R.string.wb_display_virtual_requires_root
+                        },
+                    ),
                     selected = settings.engine.displayTarget == DisplayTarget.VirtualDisplay,
                     onClick = {
                         settingsRepository.updateEngine {
@@ -878,7 +902,7 @@ fun WorkbenchScreen(
                         }
                         activePopup = WorkbenchPopup.None
                         if (!permissionHealth.virtualDisplaySupported) {
-                            onShowMessage("需要 Root 权限，仍使用主屏幕")
+                            onShowMessage(AppLocaleManager.string(context, R.string.wb_display_virtual_fallback_toast))
                         }
                     },
                 )
@@ -887,7 +911,7 @@ fun WorkbenchScreen(
             GlassDialog(
                 show = showPathDialog,
                 backdrop = layerBackdrop,
-                title = "输入路径",
+                title = stringResource(R.string.wb_attach_enter_path),
                 onDismissRequest = { showPathDialog = false },
             ) {
                 GlassTextField(
@@ -897,7 +921,7 @@ fun WorkbenchScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 NekoGlassDialogActions(
-                    confirmText = "添加",
+                    confirmText = stringResource(R.string.wb_common_add),
                     onCancel = { showPathDialog = false },
                     onConfirm = {
                         val raw = pathTextState.text.toString().trim()
@@ -949,7 +973,7 @@ private fun WorkbenchTopBar(
                 ) {
                     Icon(
                         imageVector = NekoIcons.PanelLeft,
-                        contentDescription = "展开侧边栏",
+                        contentDescription = stringResource(R.string.wb_topbar_open_sidebar),
                         tint = scheme.onSurface,
                         modifier = Modifier.size(20.dp),
                     )
@@ -957,7 +981,7 @@ private fun WorkbenchTopBar(
             }
 
             Text(
-                text = "工作台",
+                text = stringResource(R.string.wb_title),
                 color = scheme.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
@@ -984,14 +1008,14 @@ private fun WorkbenchTopBar(
         if (hasSession && !isBusy) {
             NekoTopBarActionButton(
                 icon = NekoIcons.SquarePen,
-                contentDescription = "新建任务",
+                contentDescription = stringResource(R.string.wb_topbar_new_task),
                 onClick = onNewTask,
             )
         }
 
         NekoTopBarActionButton(
             icon = NekoIcons.PictureInPictureTop,
-            contentDescription = "悬浮胶囊",
+            contentDescription = stringResource(R.string.wb_topbar_overlay_capsule),
             tint = if (capsuleVisible) scheme.primary else scheme.onSurface,
             onClick = onToggleOverlayCapsule,
         )
@@ -1292,7 +1316,7 @@ private fun PendingConfirmationCard(
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = "确认操作",
+                text = stringResource(R.string.wb_confirm_card_title),
                 color = scheme.onSurface,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1320,13 +1344,13 @@ private fun PendingConfirmationCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             TextButton(
-                text = "拒绝",
+                text = stringResource(R.string.wb_confirm_card_deny),
                 onClick = onDeny,
                 minHeight = 38.dp,
                 modifier = Modifier.weight(1f),
             )
             TextButton(
-                text = "允许",
+                text = stringResource(R.string.wb_confirm_card_allow),
                 onClick = onApprove,
                 colors = ButtonDefaults.textButtonColorsPrimary(),
                 minHeight = 38.dp,
@@ -1360,7 +1384,7 @@ private fun ManualTakeoverCard(
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = "等待接管",
+                text = stringResource(R.string.wb_takeover_card_title),
                 color = scheme.onSurface,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1375,7 +1399,7 @@ private fun ManualTakeoverCard(
         )
         Spacer(Modifier.height(10.dp))
         TextButton(
-            text = "继续执行",
+            text = stringResource(R.string.wb_takeover_resume),
             onClick = onResume,
             colors = ButtonDefaults.textButtonColorsPrimary(),
             minHeight = 38.dp,
@@ -1411,7 +1435,7 @@ private fun CompactionStatusBanner(
             )
             if (isCompacting) {
                 NekoShimmerText(
-                    text = "正在压缩上下文…",
+                    text = stringResource(R.string.wb_compacting_banner),
                     baseColor = scheme.onSurfaceSecondary,
                     highlightColor = scheme.onSurface,
                     style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium),
@@ -1436,7 +1460,7 @@ private fun CompactionStatusBanner(
                 ) {
                     Icon(
                         imageVector = NekoIcons.X,
-                        contentDescription = "关闭提示",
+                        contentDescription = stringResource(R.string.wb_compaction_dismiss),
                         tint = scheme.onSurfaceVariantActions,
                         modifier = Modifier.size(13.dp),
                     )
@@ -1553,7 +1577,7 @@ private fun ComposerBlock(
                         modifier = Modifier.size(17.dp),
                     )
                     Text(
-                        text = "MCP 服务",
+                        text = stringResource(R.string.wb_composer_mcp_servers),
                         color = scheme.onSurface.copy(alpha = 0.88f),
                         fontSize = if (compactComposer) 13.sp else 13.5.sp,
                         maxLines = 1,
@@ -1614,7 +1638,7 @@ private fun ComposerBlock(
                         if (attachScreenHint) {
                             ComposerAttachmentChip(
                                 icon = NekoIcons.ScanEye,
-                                label = "当前屏幕",
+                                label = stringResource(R.string.wb_attach_current_screen),
                                 highlighted = true,
                                 onRemove = onRemoveScreenHint,
                             )
@@ -1661,7 +1685,9 @@ private fun ComposerBlock(
                         }
                         if (inputState.text.isEmpty()) {
                             Text(
-                                text = if (isListening) "正在聆听..." else "说点什么...",
+                                text = stringResource(
+                                    if (isListening) R.string.wb_composer_listening else R.string.wb_composer_placeholder,
+                                ),
                                 color = if (isListening) scheme.primary else scheme.onSurfaceVariantActions,
                                 fontSize = 15.5.sp,
                                 lineHeight = 22.sp,
@@ -1771,7 +1797,7 @@ private fun ComposerBlock(
                             ) {
                                 Icon(
                                     imageVector = NekoIcons.Mic,
-                                    contentDescription = "语音输入",
+                                    contentDescription = stringResource(R.string.wb_composer_voice_input),
                                     tint = scheme.onSurfaceSecondary,
                                     modifier = Modifier.size(19.dp),
                                 )
@@ -1799,7 +1825,7 @@ private fun ComposerBlock(
 private fun PlusButtonContent() {
     Icon(
         imageVector = NekoIcons.Plus,
-        contentDescription = "添加附件",
+        contentDescription = stringResource(R.string.wb_composer_add_attachment),
         tint = MiuixTheme.colorScheme.onSurfaceSecondary,
         modifier = Modifier.size(20.dp),
     )
@@ -1808,7 +1834,7 @@ private fun PlusButtonContent() {
 @Composable
 private fun ConfirmationPillContent(mode: ConfirmationMode) {
     Text(
-        text = confirmationModeLabel(mode),
+        text = confirmationModeShortLabel(mode),
         color = MiuixTheme.colorScheme.primary,
         fontSize = 13.sp,
         fontWeight = FontWeight.Medium,
@@ -1833,7 +1859,7 @@ private fun ContextRingContent(usage: TokenUsage) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        // 圆环描边严格内缩 halfStroke，避免溢出画布导致宽高不对称与视觉偏心。
+        // Inset the ring stroke by halfStroke to avoid canvas clipping and visual off-centering.
         Canvas(modifier = Modifier.size(14.dp)) {
             val strokePx = 1.75.dp.toPx()
             val inset = strokePx / 2f
@@ -1909,7 +1935,7 @@ private fun ComposerAttachmentChip(
         )
         Icon(
             imageVector = NekoIcons.X,
-            contentDescription = "移除",
+            contentDescription = stringResource(R.string.wb_common_remove),
             tint = contentColor,
             modifier = Modifier.size(13.dp),
         )
@@ -1918,7 +1944,7 @@ private fun ComposerAttachmentChip(
 
 private val ClearContextPink = androidx.compose.ui.graphics.Color(0xFFF26D85)
 
-/** 剩余上下文充足时使用主题色，接近上限时依次切换为警示色与错误色。 */
+/** Uses the primary color when ample context remains, shifting to warning and error near the limit. */
 @Composable
 private fun contextRemainingColor(remaining: Float): androidx.compose.ui.graphics.Color {
     val scheme = MiuixTheme.colorScheme
@@ -1955,7 +1981,7 @@ private fun ModelTriggerContent(
         if (speedTier != SpeedTier.STANDARD) {
             Icon(
                 imageVector = if (speedTier == SpeedTier.ULTRA_FAST) NekoIcons.DoubleBolt else NekoIcons.Bolt,
-                contentDescription = speedTier.label,
+                contentDescription = speedTierLabel(speedTier),
                 tint = if (speedTier == SpeedTier.ULTRA_FAST) Color(0xFFD97706) else scheme.primary,
                 modifier = Modifier.size(13.dp),
             )
@@ -1986,7 +2012,9 @@ private fun DisplayTargetChipContent(target: DisplayTarget) {
             modifier = Modifier.size(17.dp),
         )
         Text(
-            text = if (target == DisplayTarget.MainScreen) "主屏幕" else "虚拟副屏",
+            text = stringResource(
+                if (target == DisplayTarget.MainScreen) R.string.wb_display_main else R.string.wb_display_virtual,
+            ),
             color = scheme.onSurface.copy(alpha = 0.88f),
             fontSize = 13.5.sp,
             maxLines = 1,
@@ -2010,7 +2038,8 @@ private fun ContextUsagePopoverBody(
     val remaining = 1f - usage.usageFraction
     val remainingTokens = (usage.contextLimit - usage.totalTokens).coerceAtLeast(0)
     val canCompact = hasMessages && !isRunning && !isCompacting
-    val compactLabel = if (isCompacting) "压缩中…" else "压缩上下文"
+    val compactLabel = stringResource(if (isCompacting) R.string.wb_context_compacting else R.string.wb_context_compact)
+    val remainingPct = (remaining * 100f).roundToInt().coerceIn(0, 100)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -2019,13 +2048,17 @@ private fun ContextUsagePopoverBody(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "上下文",
+                text = stringResource(R.string.wb_context_title),
                 color = scheme.onSurface,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = if (used) "剩余 ${(remaining * 100f).roundToInt().coerceIn(0, 100)}%" else "未使用",
+                text = if (used) {
+                    stringResource(R.string.wb_context_remaining_percent, remainingPct)
+                } else {
+                    stringResource(R.string.wb_context_unused)
+                },
                 color = if (used) contextRemainingColor(remaining) else scheme.onSurfaceVariantSummary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
@@ -2053,15 +2086,22 @@ private fun ContextUsagePopoverBody(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            PopoverStatRow("已使用", "${formatTokens(usage.totalTokens)} / ${formatTokens(usage.contextLimit)}")
-            PopoverStatRow("剩余", formatTokens(remainingTokens))
-            PopoverStatRow("输入", formatTokens(usage.inputTokens))
-            PopoverStatRow("缓存命中", formatTokens(usage.cachedTokens))
-            PopoverStatRow("输出", formatTokens(usage.outputTokens))
+            PopoverStatRow(
+                stringResource(R.string.wb_context_used),
+                "${formatTokens(usage.totalTokens)} / ${formatTokens(usage.contextLimit)}",
+            )
+            PopoverStatRow(stringResource(R.string.wb_context_remaining), formatTokens(remainingTokens))
+            PopoverStatRow(stringResource(R.string.wb_context_input), formatTokens(usage.inputTokens))
+            PopoverStatRow(stringResource(R.string.wb_context_cache_hit), formatTokens(usage.cachedTokens))
+            PopoverStatRow(stringResource(R.string.wb_context_output), formatTokens(usage.outputTokens))
             if (hasCompactedSummary || compactedCount > 0) {
                 PopoverStatRow(
-                    "上下文摘要",
-                    if (compactedCount > 0) "已压缩 $compactedCount 次" else "已生成",
+                    stringResource(R.string.wb_context_summary),
+                    if (compactedCount > 0) {
+                        stringResource(R.string.wb_context_compacted_times, compactedCount)
+                    } else {
+                        stringResource(R.string.wb_context_summary_ready)
+                    },
                 )
             }
         }
@@ -2081,7 +2121,7 @@ private fun ContextUsagePopoverBody(
                     color = scheme.primary.copy(alpha = 0.14f),
                     disabledColor = scheme.secondaryContainer.copy(alpha = 0.65f),
                 ),
-                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
@@ -2099,11 +2139,11 @@ private fun ContextUsagePopoverBody(
                 minHeight = 36.dp,
                 cornerRadius = 12.dp,
                 colors = ButtonDefaults.buttonColors(color = ClearContextPink.copy(alpha = 0.14f)),
-                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
-                    text = "清空上下文",
+                    text = stringResource(R.string.wb_context_clear),
                     color = ClearContextPink,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
@@ -2161,18 +2201,19 @@ private fun ModelThinkingPopoverBody(
     onOpenModelSettings: () -> Unit,
 ) {
     val scheme = MiuixTheme.colorScheme
+    val context = LocalContext.current
     val currentEffort = settings.effectiveReasoningEffort()
     val showSpeedToggle = activeTarget?.isOpenAiModel == true && activeTarget.isSkydiveModel == false
     val showThinking = activeTarget != null && thinkingLevels.isNotEmpty()
     val adaptiveEnabled = settings.adaptiveThinking && activeTarget?.isSkydiveModel == false
-    // GlassTransformPopup 内部自带纵向滚动容器，此处禁止再嵌套 verticalScroll。
+    // GlassTransformPopup already provides vertical scrolling; do not nest verticalScroll here.
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showSpeedToggle) {
             val isUltra = speedTier == SpeedTier.ULTRA_FAST
-            val isFast = speedTier == SpeedTier.FAST
             val isActive = speedTier != SpeedTier.STANDARD
             val activeTint = if (isUltra) Color(0xFFD97706) else scheme.primary
             val activeBg = if (isUltra) Color(0x26F59E0B) else scheme.primary.copy(alpha = 0.14f)
+            val tierText = speedTierLabel(speedTier)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2186,7 +2227,7 @@ private fun ModelThinkingPopoverBody(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "快速模式",
+                        text = stringResource(R.string.wb_model_fast_mode),
                         color = scheme.onSurface,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -2199,7 +2240,7 @@ private fun ModelThinkingPopoverBody(
                                 .padding(horizontal = 7.dp, vertical = 2.dp),
                         ) {
                             Text(
-                                text = speedTier.label,
+                                text = tierText,
                                 color = activeTint,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -2217,11 +2258,7 @@ private fun ModelThinkingPopoverBody(
                 ) {
                     Icon(
                         imageVector = if (isUltra) NekoIcons.DoubleBolt else NekoIcons.Bolt,
-                        contentDescription = when {
-                            isUltra -> "UltraFast"
-                            isFast -> "Fast"
-                            else -> "标准"
-                        },
+                        contentDescription = tierText,
                         tint = if (isActive) activeTint else scheme.onSurfaceVariantActions,
                         modifier = Modifier.size(16.dp),
                     )
@@ -2231,7 +2268,7 @@ private fun ModelThinkingPopoverBody(
 
         if (showThinking) {
             Text(
-                text = "推理强度",
+                text = stringResource(R.string.wb_model_reasoning_effort),
                 color = scheme.onSurfaceVariantSummary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
@@ -2258,7 +2295,7 @@ private fun ModelThinkingPopoverBody(
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         Text(
-                            text = "自适应",
+                            text = stringResource(R.string.wb_thinking_adaptive),
                             color = if (adaptiveEnabled) scheme.onPrimary else scheme.onSurface,
                             fontSize = 12.sp,
                             fontWeight = if (adaptiveEnabled) FontWeight.SemiBold else FontWeight.Medium,
@@ -2293,7 +2330,7 @@ private fun ModelThinkingPopoverBody(
 
         if (readyProviders.isEmpty()) {
             Text(
-                text = "暂无已配置或已授权的模型",
+                text = stringResource(R.string.wb_model_none_ready),
                 color = scheme.onSurfaceVariantSummary,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
@@ -2304,7 +2341,7 @@ private fun ModelThinkingPopoverBody(
                     PopupSectionDivider()
                 }
                 Text(
-                    text = provider.name,
+                    text = BuiltinProviders.localizedName(provider, context),
                     color = scheme.onSurfaceVariantActions,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
@@ -2330,13 +2367,13 @@ private fun ModelThinkingPopoverBody(
 
         PopupSectionDivider()
         GlassPopupItem(
-            text = if (syncingModels) "同步远端模型中..." else "同步远端模型",
+            text = stringResource(if (syncingModels) R.string.wb_model_syncing_remote else R.string.wb_model_sync_remote),
             icon = NekoIcons.Refresh,
             enabled = !syncingModels,
             onClick = onSyncRemoteModels,
         )
         GlassPopupItem(
-            text = "管理模型提供商",
+            text = stringResource(R.string.wb_model_manage_providers),
             icon = NekoIcons.Settings,
             showArrow = true,
             onClick = onOpenModelSettings,
@@ -2410,7 +2447,7 @@ private fun DictationRecordingBar(
         ) {
             Icon(
                 imageVector = NekoIcons.X,
-                contentDescription = "取消录音",
+                contentDescription = stringResource(R.string.wb_voice_cancel),
                 tint = scheme.onSurfaceSecondary,
                 modifier = Modifier.size(16.dp),
             )
@@ -2429,7 +2466,7 @@ private fun DictationRecordingBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "转写中...",
+                        text = stringResource(R.string.wb_voice_transcribing),
                         color = scheme.onSurfaceVariantSummary,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
@@ -2509,7 +2546,7 @@ private fun DictationRecordingBar(
             } else {
                 Icon(
                     imageVector = NekoIcons.Check,
-                    contentDescription = "结束并转写",
+                    contentDescription = stringResource(R.string.wb_voice_confirm),
                     tint = confirmTint,
                     modifier = Modifier.size(17.dp),
                 )
@@ -2556,7 +2593,7 @@ private fun ComposerPrimaryButton(
             } else {
                 Icon(
                     imageVector = NekoIcons.Send,
-                    contentDescription = "发送任务",
+                    contentDescription = stringResource(R.string.wb_composer_send_task),
                     tint = scheme.onPrimary,
                     modifier = Modifier.size(19.dp),
                 )
@@ -2625,17 +2662,32 @@ private fun isCompactSlashCommand(text: String): Boolean {
     return text.length == "/compact".length || text["/compact".length].isWhitespace()
 }
 
-private fun confirmationModeLabel(mode: ConfirmationMode): String = when (mode) {
-    ConfirmationMode.AskWhenNeeded -> "按需询问"
-    ConfirmationMode.AutoExecute -> "自动执行"
-    ConfirmationMode.ObserveOnly -> "仅观察"
-}
+@Composable
+private fun confirmationModeShortLabel(mode: ConfirmationMode): String = stringResource(
+    when (mode) {
+        ConfirmationMode.AskWhenNeeded -> R.string.wb_confirm_mode_ask_short
+        ConfirmationMode.AutoExecute -> R.string.wb_confirm_mode_auto_short
+        ConfirmationMode.ObserveOnly -> R.string.wb_confirm_mode_observe_short
+    },
+)
 
-private fun statusLabelFor(status: TaskSessionStatus): String = when (status) {
-    TaskSessionStatus.Running -> "运行中"
-    TaskSessionStatus.WaitingTakeover -> "待接管"
-    TaskSessionStatus.WaitingConfirmation -> "待确认"
-    TaskSessionStatus.Completed -> "已完成"
-    TaskSessionStatus.Failed -> "失败"
-    TaskSessionStatus.Cancelled -> "已取消"
-}
+@Composable
+private fun speedTierLabel(tier: SpeedTier): String = stringResource(
+    when (tier) {
+        SpeedTier.STANDARD -> R.string.wb_speed_standard
+        SpeedTier.FAST -> R.string.wb_speed_fast
+        SpeedTier.ULTRA_FAST -> R.string.wb_speed_ultra_fast
+    },
+)
+
+@Composable
+private fun statusLabelFor(status: TaskSessionStatus): String = stringResource(
+    when (status) {
+        TaskSessionStatus.Running -> R.string.wb_status_running
+        TaskSessionStatus.WaitingTakeover -> R.string.wb_status_waiting_takeover
+        TaskSessionStatus.WaitingConfirmation -> R.string.wb_status_waiting_confirmation
+        TaskSessionStatus.Completed -> R.string.wb_status_completed
+        TaskSessionStatus.Failed -> R.string.wb_status_failed
+        TaskSessionStatus.Cancelled -> R.string.wb_status_cancelled
+    },
+)

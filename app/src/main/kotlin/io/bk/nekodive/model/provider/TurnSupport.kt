@@ -14,7 +14,7 @@ import io.bk.nekodive.model.TokenUsage
 import io.bk.nekodive.model.buildObservationContextText
 import kotlinx.serialization.json.JsonObject
 
-/** 单一线协议的模型客户端。 */
+/** Model client for a single wire protocol. */
 internal interface ProtocolClient {
     suspend fun runTurn(
         request: ModelTurnRequest,
@@ -23,7 +23,7 @@ internal interface ProtocolClient {
     ): ModelTurnResult
 }
 
-/** 汇总流式输出的文本、工具调用与用量。 */
+/** Accumulates streamed text, tool calls, and token usage for a turn. */
 internal class TurnAccumulator(private val request: ModelTurnRequest) {
     private val reply = StringBuilder()
     private val actions = mutableListOf<AgentAction>()
@@ -80,11 +80,11 @@ internal data class NormalizedTurnMessages(
 )
 
 /**
- * 规范化发往模型的多轮历史消息：
- * - 跳过空白消息；
- * - 合并连续同角色消息；
- * - 在严格交替协议下丢弃孤立的开头 assistant 消息；
- * - 当历史末尾为 user 时将其正文折叠到当前 user 轮次之前，避免末尾连续两个 user 消息。
+ * Normalizes multi-turn conversation history sent to the model:
+ * - skips blank messages;
+ * - merges consecutive messages with the same role;
+ * - drops orphan leading assistant messages for strict-alternation protocols;
+ * - folds a trailing user message ahead of the current user turn to avoid back-to-back user messages.
  */
 internal fun ModelTurnRequest.normalizedMessages(strictAlternation: Boolean): NormalizedTurnMessages {
     val merged = mutableListOf<ConversationMessage>()
@@ -126,7 +126,7 @@ internal fun ModelTurnRequest.normalizedMessages(strictAlternation: Boolean): No
     )
 }
 
-/** 用户指令与屏幕观测文本合并后的用户消息正文。 */
+/** Combined user message body containing the user prompt and screen observation text. */
 internal fun ModelTurnRequest.userText(): String = buildString {
     if (userPrompt.isNotBlank()) appendLine(userPrompt)
     observation?.let { append(buildObservationContextText(it)) }

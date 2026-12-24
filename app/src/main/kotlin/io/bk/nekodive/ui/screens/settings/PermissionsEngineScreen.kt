@@ -25,9 +25,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.engine.ExecutionRouter
@@ -65,23 +67,23 @@ fun PermissionsEngineScreen(
     }
 
     NekoScaffoldPage(
-        title = "权限与引擎",
+        title = stringResource(R.string.st_item_permissions_engine),
         onBack = onBack,
         actions = {
             NekoTopBarActionButton(
                 icon = NekoIcons.Refresh,
-                contentDescription = "刷新",
+                contentDescription = stringResource(R.string.st_refresh),
                 onClick = {
                     scope.launch {
                         permissionHealthRepository.refresh(context)
-                        Toast.makeText(context, "已刷新", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.st_refreshed), Toast.LENGTH_SHORT).show()
                     }
                 },
             )
         },
     ) {
         item(key = "required_permissions") {
-            SmallTitle(text = "权限")
+            SmallTitle(text = stringResource(R.string.st_perm_group_permissions))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
@@ -89,15 +91,17 @@ fun PermissionsEngineScreen(
             ) {
                 if (permissionHealth.shizukuGranted || permissionHealth.rootDaemonAlive) {
                     ArrowPreference(
-                        title = "一键授权",
-                        summary = "通过 Shizuku 或 Root 授予权限",
+                        title = stringResource(R.string.st_perm_one_click_grant),
+                        summary = stringResource(R.string.st_perm_one_click_grant_summary),
                         onClick = {
                             scope.launch {
                                 val ok = permissionHealthRepository.grantViaPrivileged(context)
                                 permissionHealthRepository.refresh(context)
                                 Toast.makeText(
                                     context,
-                                    if (ok) "授权完成" else "授权失败",
+                                    context.getString(
+                                        if (ok) R.string.st_perm_grant_success else R.string.st_perm_grant_failed,
+                                    ),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             }
@@ -106,12 +110,18 @@ fun PermissionsEngineScreen(
                 }
 
                 ArrowPreference(
-                    title = "无障碍服务",
-                    summary = "读取界面与执行点击",
+                    title = stringResource(R.string.st_perm_accessibility),
+                    summary = stringResource(R.string.st_perm_accessibility_summary),
                     endActions = {
                         StatusBadge(
                             kind = if (permissionHealth.accessibilityEnabled) StatusBadgeKind.Ok else StatusBadgeKind.Error,
-                            contentDescription = if (permissionHealth.accessibilityEnabled) "已开启" else "未开启",
+                            contentDescription = stringResource(
+                                if (permissionHealth.accessibilityEnabled) {
+                                    R.string.st_perm_status_enabled
+                                } else {
+                                    R.string.st_perm_status_disabled
+                                },
+                            ),
                         )
                     },
                     onClick = {
@@ -123,12 +133,14 @@ fun PermissionsEngineScreen(
 
                 ArrowPreference(
                     title = "Shizuku",
-                    summary = when {
-                        permissionHealth.shizukuBound -> "已连接"
-                        permissionHealth.shizukuGranted -> "已授权，等待连接"
-                        permissionHealth.shizukuRunning -> "点击授权"
-                        else -> "未运行"
-                    },
+                    summary = stringResource(
+                        when {
+                            permissionHealth.shizukuBound -> R.string.st_perm_shizuku_connected
+                            permissionHealth.shizukuGranted -> R.string.st_perm_shizuku_granted_waiting
+                            permissionHealth.shizukuRunning -> R.string.st_perm_shizuku_tap_to_grant
+                            else -> R.string.st_perm_shizuku_not_running
+                        },
+                    ),
                     endActions = {
                         val kind = when {
                             permissionHealth.shizukuGranted -> StatusBadgeKind.Ok
@@ -137,28 +149,40 @@ fun PermissionsEngineScreen(
                         }
                         StatusBadge(
                             kind = kind,
-                            contentDescription = when (kind) {
-                                StatusBadgeKind.Ok -> "已授权"
-                                StatusBadgeKind.Pending -> "待授权"
-                                StatusBadgeKind.Error -> "未运行"
-                            },
+                            contentDescription = stringResource(
+                                when (kind) {
+                                    StatusBadgeKind.Ok -> R.string.st_perm_status_granted
+                                    StatusBadgeKind.Pending -> R.string.st_perm_status_pending
+                                    StatusBadgeKind.Error -> R.string.st_perm_shizuku_not_running
+                                },
+                            ),
                         )
                     },
                     onClick = {
                         val requested = permissionHealthRepository.requestShizukuPermission()
                         if (!requested) {
-                            Toast.makeText(context, "请先启动 Shizuku", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.st_perm_shizuku_start_first),
+                                Toast.LENGTH_SHORT,
+                            ).show()
                         }
                     },
                 )
 
                 ArrowPreference(
-                    title = "悬浮窗",
-                    summary = "显示胶囊、光标与字幕",
+                    title = stringResource(R.string.st_perm_overlay),
+                    summary = stringResource(R.string.st_perm_overlay_summary),
                     endActions = {
                         StatusBadge(
                             kind = if (permissionHealth.overlayGranted) StatusBadgeKind.Ok else StatusBadgeKind.Error,
-                            contentDescription = if (permissionHealth.overlayGranted) "已授权" else "未授权",
+                            contentDescription = stringResource(
+                                if (permissionHealth.overlayGranted) {
+                                    R.string.st_perm_status_granted
+                                } else {
+                                    R.string.st_perm_status_not_granted
+                                },
+                            ),
                         )
                     },
                     onClick = {
@@ -171,24 +195,36 @@ fun PermissionsEngineScreen(
                 )
 
                 ArrowPreference(
-                    title = "通知",
-                    summary = "前台服务状态通知",
+                    title = stringResource(R.string.st_perm_notifications),
+                    summary = stringResource(R.string.st_perm_notifications_summary),
                     endActions = {
                         StatusBadge(
                             kind = if (permissionHealth.notificationGranted) StatusBadgeKind.Ok else StatusBadgeKind.Error,
-                            contentDescription = if (permissionHealth.notificationGranted) "已授权" else "未授权",
+                            contentDescription = stringResource(
+                                if (permissionHealth.notificationGranted) {
+                                    R.string.st_perm_status_granted
+                                } else {
+                                    R.string.st_perm_status_not_granted
+                                },
+                            ),
                         )
                     },
                     onClick = ::openAppDetails,
                 )
 
                 ArrowPreference(
-                    title = "麦克风",
-                    summary = "语音输入",
+                    title = stringResource(R.string.st_perm_microphone),
+                    summary = stringResource(R.string.st_perm_microphone_summary),
                     endActions = {
                         StatusBadge(
                             kind = if (permissionHealth.microphoneGranted) StatusBadgeKind.Ok else StatusBadgeKind.Error,
-                            contentDescription = if (permissionHealth.microphoneGranted) "已授权" else "未授权",
+                            contentDescription = stringResource(
+                                if (permissionHealth.microphoneGranted) {
+                                    R.string.st_perm_status_granted
+                                } else {
+                                    R.string.st_perm_status_not_granted
+                                },
+                            ),
                         )
                     },
                     onClick = ::openAppDetails,
@@ -197,19 +233,21 @@ fun PermissionsEngineScreen(
         }
 
         item(key = "root_acceleration") {
-            SmallTitle(text = "执行与性能")
+            SmallTitle(text = stringResource(R.string.st_perm_group_execution))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
                 ArrowPreference(
-                    title = "Root 状态",
-                    summary = when {
-                        permissionHealth.rootDaemonAlive -> "守护进程在线"
-                        permissionHealth.rootAvailable -> "已检测到 Root"
-                        else -> "未检测到 Root"
-                    },
+                    title = stringResource(R.string.st_perm_root_status),
+                    summary = stringResource(
+                        when {
+                            permissionHealth.rootDaemonAlive -> R.string.st_perm_root_daemon_online
+                            permissionHealth.rootAvailable -> R.string.st_perm_root_detected
+                            else -> R.string.st_perm_root_not_detected
+                        },
+                    ),
                     endActions = {
                         val kind = when {
                             permissionHealth.rootDaemonAlive -> StatusBadgeKind.Ok
@@ -218,11 +256,13 @@ fun PermissionsEngineScreen(
                         }
                         StatusBadge(
                             kind = kind,
-                            contentDescription = when (kind) {
-                                StatusBadgeKind.Ok -> "在线"
-                                StatusBadgeKind.Pending -> "可用"
-                                StatusBadgeKind.Error -> "不可用"
-                            },
+                            contentDescription = stringResource(
+                                when (kind) {
+                                    StatusBadgeKind.Ok -> R.string.st_perm_status_online
+                                    StatusBadgeKind.Pending -> R.string.st_perm_status_available
+                                    StatusBadgeKind.Error -> R.string.st_perm_status_unavailable
+                                },
+                            ),
                         )
                     },
                     onClick = {
@@ -230,9 +270,9 @@ fun PermissionsEngineScreen(
                             val latency = permissionHealthRepository.probeRootDaemon(context)
                             permissionHealthRepository.refresh(context)
                             val msg = if (latency != null) {
-                                "响应延迟 ${latency}ms"
+                                context.getString(R.string.st_perm_root_latency, latency)
                             } else {
-                                "守护进程未运行"
+                                context.getString(R.string.st_perm_root_daemon_not_running)
                             }
                             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         }
@@ -240,7 +280,7 @@ fun PermissionsEngineScreen(
                 )
 
                 SwitchPreference(
-                    title = "Root 加速",
+                    title = stringResource(R.string.st_perm_root_acceleration),
                     checked = settings.engine.rootAccelerationEnabled,
                     onCheckedChange = { enabled ->
                         settingsRepository.updateEngine {
@@ -251,7 +291,7 @@ fun PermissionsEngineScreen(
                 )
 
                 SwitchPreference(
-                    title = "界面增量识别",
+                    title = stringResource(R.string.st_perm_ui_tree_diff),
                     checked = settings.engine.uiTreeDiffEnabled,
                     onCheckedChange = { enabled ->
                         settingsRepository.updateEngine {

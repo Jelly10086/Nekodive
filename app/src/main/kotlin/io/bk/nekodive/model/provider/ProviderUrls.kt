@@ -3,8 +3,10 @@
 
 package io.bk.nekodive.model.provider
 
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.ApiProtocol
 import io.bk.nekodive.data.provider.VERTEX_DEFAULT_BASE_URL
+import io.bk.nekodive.i18n.AppLocaleManager
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 object ProviderUrls {
@@ -29,7 +31,7 @@ object ProviderUrls {
 
     fun openAiModelsUrl(baseUrl: String) = "${normalize(baseUrl)}/models"
 
-    /** Anthropic 根地址自动补 `/v1`，已以 `/v1` 结尾时直接追加端点。 */
+    /** Automatically appends `/v1` to the Anthropic root URL unless it already ends with `/v1`. */
     fun anthropicMessagesUrl(baseUrl: String) = appendAnthropicPath(baseUrl, "messages")
 
     fun anthropicModelsUrl(baseUrl: String) = appendAnthropicPath(baseUrl, "models")
@@ -47,17 +49,33 @@ object ProviderUrls {
 
     fun validateVertex(baseUrl: String, project: String, location: String): String? {
         val url = normalize(baseUrl.ifBlank { VERTEX_DEFAULT_BASE_URL }).toHttpUrlOrNull()
-            ?: return "Base URL 必须是有效的 HTTP(S) 地址"
+            ?: return AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_url_invalid,
+                "Base URL must be a valid HTTP(S) address",
+            )
         if (url.scheme != "https" && url.host != "127.0.0.1" && url.host != "localhost") {
-            return "Vertex AI 接口必须使用 HTTPS"
+            return AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_vertex_https_required,
+                "Vertex AI endpoint must use HTTPS",
+            )
         }
         if (vertexScopedPath.containsMatchIn(url.encodedPath)) return null
-        if (!vertexProjectPattern.matches(project.trim())) return "请填写有效的 Vertex AI 项目 ID"
-        if (!vertexLocationPattern.matches(location.trim())) return "请填写有效的 Vertex AI 区域"
+        if (!vertexProjectPattern.matches(project.trim())) {
+            return AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_vertex_project_invalid,
+                "Please enter a valid Vertex AI project ID",
+            )
+        }
+        if (!vertexLocationPattern.matches(location.trim())) {
+            return AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_vertex_location_invalid,
+                "Please enter a valid Vertex AI region",
+            )
+        }
         return null
     }
 
-    /** 配置页展示的推理端点预览。 */
+    /** Inference endpoint preview displayed on the provider settings screen. */
     fun previewInferenceUrl(
         protocol: ApiProtocol,
         baseUrl: String,
@@ -101,7 +119,7 @@ object ProviderUrls {
         val versioned = if (path.isEmpty()) "$normalized/v1beta1" else normalized
         val loc = location.trim().ifBlank { "global" }
         val host = url?.host.orEmpty()
-        // 官方全局域名按区域切换到区域端点，global 与自定义域名保持不变。
+        // Switch the official global host to a regional host when a region is set; keep global and custom hosts unchanged.
         val base = if (host == "aiplatform.googleapis.com" && loc != "global") {
             versioned.replaceFirst("://aiplatform.googleapis.com", "://$loc-aiplatform.googleapis.com")
         } else {

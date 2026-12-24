@@ -16,6 +16,8 @@ import io.bk.nekodive.data.provider.ProviderModel
 import io.bk.nekodive.data.provider.ProviderSetting
 import io.bk.nekodive.data.provider.ReasoningEffort
 import io.bk.nekodive.data.provider.SpeedTier
+import io.bk.nekodive.i18n.AppLanguage
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.skydive.SkydiveModels
 import io.bk.nekodive.ui.kit.theme.AppearanceSettings
 import io.bk.nekodive.ui.kit.theme.normalizeDensityScale
@@ -37,7 +39,7 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
     name = "nekodive_settings",
 )
 
-/** 远端模型目录合并结果。 */
+/** Result of merging a remotely fetched model catalog. */
 data class RemoteModelMergeResult(
     val fetchedCount: Int,
     val addedCount: Int,
@@ -45,7 +47,8 @@ data class RemoteModelMergeResult(
 )
 
 class SettingsRepository(context: Context) {
-    private val dataStore = context.applicationContext.settingsDataStore
+    private val appContext = context.applicationContext
+    private val dataStore = appContext.settingsDataStore
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json {
         ignoreUnknownKeys = true
@@ -54,7 +57,11 @@ class SettingsRepository(context: Context) {
     private val lock = Any()
     private val persistMutex = Mutex()
 
-    private val _settings = MutableStateFlow(AppSettings().reconcileSelection())
+    private val _settings = MutableStateFlow(
+        AppSettings(
+            appLanguage = AppLocaleManager.currentLanguage(appContext),
+        ).reconcileSelection(),
+    )
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
     private val _isLoaded = MutableStateFlow(false)
@@ -70,6 +77,24 @@ class SettingsRepository(context: Context) {
             }
             _isLoaded.value = true
         }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        updateState { current -> current.copy(appLanguage = language) }
+        AppLocaleManager.apply(appContext, language)
+    }
+
+    fun syncAppLanguageFromSystem() {
+        val systemLanguage = AppLocaleManager.currentLanguage(appContext)
+        synchronized(lock) {
+            if (_settings.value.appLanguage != systemLanguage) {
+                _settings.value = _settings.value.copy(appLanguage = systemLanguage)
+            }
+        }
+    }
+
+    fun setKeepScreenOnWhileRunning(enabled: Boolean) {
+        updateState { current -> current.copy(keepScreenOnWhileRunning = enabled) }
     }
 
     fun updateAppearance(transform: (AppearanceSettings) -> AppearanceSettings) {
@@ -107,7 +132,7 @@ class SettingsRepository(context: Context) {
     fun providerById(providerId: String): ProviderSetting? =
         _settings.value.providers.firstOrNull { it.id == providerId }
 
-    /** 新建服务商并返回分配的 ID；启用状态下自动设为当前服务商。 */
+    /** Creates a custom provider and returns it; selects it automatically when enabled. */
     fun addProvider(provider: ProviderSetting): ProviderSetting {
         val created = provider.copy(
             id = "custom-${UUID.randomUUID()}",
@@ -137,7 +162,7 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    /** 恢复内置服务商的连接配置，保留模型列表。 */
+    /** Restores a built-in provider's connection settings while preserving its model list. */
     fun resetBuiltIn(providerId: String): ProviderSetting? {
         val builtin = BuiltinProviders.providerById(providerId) ?: return null
         var reset: ProviderSetting? = null
@@ -194,7 +219,7 @@ class SettingsRepository(context: Context) {
         updateState { current -> current.copy(speedTier = tier) }
     }
 
-    /** 新增或更新单个模型，返回保存后的模型。 */
+    /** Adds or updates a single model and returns the saved entry. */
     fun saveModel(providerId: String, model: ProviderModel): ProviderModel {
         var saved = model
         updateProvider(providerId) { provider ->
@@ -222,8 +247,9 @@ class SettingsRepository(context: Context) {
     }
 
     /**
-     * 合并远端模型目录：已存在的模型（按模型 ID 匹配）只刷新自动探测的元数据，
-     * 新模型仅加入 [adoptModelIds] 中选定的项；传入 `null` 时全部加入。
+     * Merges a remotely fetched model catalog: existing models (matched by model ID) only
+     * refresh auto-detected metadata, and new models are added according to [adoptModelIds]
+     * (or all new models when `null`).
      */
     fun mergeRemoteModels(
         providerId: String,
@@ -283,6 +309,8 @@ class SettingsRepository(context: Context) {
 
     private suspend fun persist(state: AppSettings) {
         dataStore.edit { prefs ->
+            prefs[KEY_APP_LANGUAGE] = state.appLanguage.name
+            prefs[KEY_KEEP_SCREEN_ON_WHILE_RUNNING] = state.keepScreenOnWhileRunning.toString()
             prefs[KEY_APPEARANCE] = json.encodeToString(state.appearance)
             prefs[KEY_ENGINE] = json.encodeToString(state.engine)
             prefs[KEY_OVERLAY_VOICE] = json.encodeToString(state.overlayVoice)
@@ -318,6 +346,9 @@ class SettingsRepository(context: Context) {
         val providers = mergeBuiltIns(savedProviders)
 
         return AppSettings(
+            appLanguage = AppLocaleManager.currentLanguage(appContext),
+            keepScreenOnWhileRunning = prefs[KEY_KEEP_SCREEN_ON_WHILE_RUNNING]?.toBooleanStrictOrNull()
+                ?: defaults.keepScreenOnWhileRunning,
             appearance = appearance.copy(densityScale = normalizeDensityScale(appearance.densityScale)),
             engine = engine,
             overlayVoice = overlayVoice,
@@ -335,7 +366,7 @@ class SettingsRepository(context: Context) {
         ).reconcileSelection()
     }
 
-    /** 补入缺失的内置服务商并刷新内置身份，用户已保存的配置保持不变。 */
+    /** Backfills missing built-in providers and refreshes built-in metadata without touching user edits. */
     private fun mergeBuiltIns(saved: List<ProviderSetting>?): List<ProviderSetting> {
         if (saved == null) return BuiltinProviders.PROVIDERS
         val builtinIds = BuiltinProviders.PROVIDERS.associateBy(ProviderSetting::id)
@@ -354,7 +385,7 @@ class SettingsRepository(context: Context) {
         return copy(selectedProviderId = providerId, selectedModelId = model?.id)
     }
 
-    /** 选中的服务商被删除或模型失效时，回落到可用的服务商与模型。 */
+    /** Falls back to an available provider and model if the selected entry was removed or disabled. */
     private fun AppSettings.reconcileSelection(): AppSettings {
         val provider = providers.firstOrNull { it.id == selectedProviderId && it.isEnabled }
             ?: providers.firstOrNull { it.isEnabled && it.firstEnabledModel() != null }
@@ -385,6 +416,8 @@ class SettingsRepository(context: Context) {
     ).withSkydiveIfCodex()
 
     private companion object {
+        val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
+        val KEY_KEEP_SCREEN_ON_WHILE_RUNNING = stringPreferencesKey("keep_screen_on_while_running")
         val KEY_APPEARANCE = stringPreferencesKey("appearance_json")
         val KEY_ENGINE = stringPreferencesKey("engine_json")
         val KEY_OVERLAY_VOICE = stringPreferencesKey("overlay_voice_json")

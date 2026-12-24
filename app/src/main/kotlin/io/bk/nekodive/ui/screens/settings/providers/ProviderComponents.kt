@@ -92,7 +92,7 @@ internal fun providerLogoRes(brand: ProviderBrand): Int? = when (brand) {
     ProviderBrand.CUSTOM -> null
 }
 
-/** 已识别的官方来源显示品牌图标，第三方兼容网关统一使用中性网关图标。 */
+/** Shows the brand logo for recognized official providers and a neutral router icon for third-party gateways. */
 @Composable
 internal fun ProviderIcon(
     provider: ProviderSetting,
@@ -149,7 +149,7 @@ internal fun TagChip(
     )
 }
 
-/** 操作结果提示，失败信息使用错误色。 */
+/** Displays an operation result message, using the error color on failure. */
 @Composable
 internal fun StatusMessage(
     message: String,
@@ -180,7 +180,7 @@ private val MaskedOutput = OutputTransformation {
 }
 
 /**
- * 基于 [TextFieldState] 的表单输入框，外部草稿值变化（例如恢复默认）时同步回输入框。
+ * Form input backed by [TextFieldState] that syncs external draft updates (such as resetting defaults) back to the field.
  */
 @Composable
 internal fun ProviderTextField(

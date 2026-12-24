@@ -36,11 +36,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.data.provider.ProviderModel
 import io.bk.nekodive.data.provider.ProviderSetting
@@ -91,6 +95,7 @@ internal fun ProviderModelsTab(
     onOpenModelEditor: (String?) -> Unit,
     onShowDialog: ((@Composable (top.yukonga.miuix.kmp.blur.Backdrop) -> Unit)?) -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var fetching by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -101,9 +106,9 @@ internal fun ProviderModelsTab(
     val filtered = filterModels(provider.models, query)
     val protocolBase = provider.effectiveProtocol
     val listTitle = if (query.isBlank()) {
-        "模型列表 (${provider.models.size})"
+        stringResource(R.string.st_models_list_count, provider.models.size)
     } else {
-        "匹配 ${filtered.size} / ${provider.models.size}"
+        stringResource(R.string.st_models_match_count, filtered.size, provider.models.size)
     }
 
     BackHandler(enabled = selectionMode) { selectionMode = false }
@@ -116,7 +121,11 @@ internal fun ProviderModelsTab(
                 val fetched = modelClient.fetchModels(provider)
                 if (provider.authMode.isAccount) {
                     val result = settingsRepository.mergeRemoteModels(provider.id, fetched, adoptModelIds = null)
-                    message = "已同步 ${result.fetchedCount} 个远端模型" to false
+                    message = context.resources.getQuantityString(
+                        R.plurals.st_models_synced_remote,
+                        result.fetchedCount,
+                        result.fetchedCount,
+                    ) to false
                 } else {
                     val existing = provider.models.mapTo(HashSet()) { it.modelId.lowercase() }
                     val candidates = fetched.filter { it.modelId.lowercase() !in existing }
@@ -124,13 +133,18 @@ internal fun ProviderModelsTab(
                         pendingImport = fetched
                     } else {
                         settingsRepository.mergeRemoteModels(provider.id, fetched, adoptModelIds = emptySet())
-                        message = (if (fetched.isEmpty()) "远端没有返回可用的对话模型" else "模型列表已是最新") to false
+                        message = context.getString(
+                            if (fetched.isEmpty()) R.string.st_models_remote_empty else R.string.st_models_up_to_date,
+                        ) to false
                     }
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                message = "失败：${error.message ?: error.javaClass.simpleName}" to true
+                message = context.getString(
+                    R.string.st_failed_with_reason,
+                    error.message ?: error.javaClass.simpleName,
+                ) to true
             } finally {
                 fetching = false
             }
@@ -141,11 +155,11 @@ internal fun ProviderModelsTab(
         ProviderLazyColumn(listState, scrollBehavior, sidePadding, topPadding) {
             item(key = "actions") {
                 AnimatedVisibility(visible = !selectionMode) {
-                    ProviderSection(title = "模型管理") {
+                    ProviderSection(title = stringResource(R.string.st_models_section_manage)) {
                         ArrowPreference(
-                            title = if (fetching) "拉取中" else "拉取模型",
+                            title = stringResource(if (fetching) R.string.st_models_fetching else R.string.st_models_fetch),
                             summary = if (protocolBase.isVertexAi) {
-                                "不支持拉取，请手动添加"
+                                stringResource(R.string.st_models_fetch_unsupported)
                             } else {
                                 "GET ${modelsEndpoint(provider)}"
                             },
@@ -153,7 +167,7 @@ internal fun ProviderModelsTab(
                             onClick = onPull,
                         )
                         ArrowPreference(
-                            title = "手动添加",
+                            title = stringResource(R.string.st_models_add_manual),
                             enabled = !fetching,
                             onClick = { onOpenModelEditor(null) },
                         )
@@ -175,7 +189,7 @@ internal fun ProviderModelsTab(
                     onSearch = {},
                     expanded = false,
                     onExpandedChange = {},
-                    label = "搜索模型",
+                    label = stringResource(R.string.st_models_search_label),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -193,7 +207,9 @@ internal fun ProviderModelsTab(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = if (provider.models.isEmpty()) "暂无模型" else "无匹配结果",
+                                text = stringResource(
+                                    if (provider.models.isEmpty()) R.string.st_models_empty else R.string.st_no_matches,
+                                ),
                                 style = MiuixTheme.textStyles.body2,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
@@ -211,9 +227,12 @@ internal fun ProviderModelsTab(
                                 .padding(end = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SmallTitle(text = "已选择 ${checkedIds.size} 个", modifier = Modifier.weight(1f))
+                            SmallTitle(
+                                text = stringResource(R.string.st_models_selected_count, checkedIds.size),
+                                modifier = Modifier.weight(1f),
+                            )
                             TextButton(
-                                text = if (allSelected) "全不选" else "全选",
+                                text = stringResource(if (allSelected) R.string.st_deselect_all else R.string.st_select_all),
                                 onClick = { checkedIds = if (allSelected) checkedIds - visibleIds else checkedIds + visibleIds },
                             )
                         }
@@ -243,7 +262,7 @@ internal fun ProviderModelsTab(
                                     if (provider.isEnabled && model.isEnabled) {
                                         settingsRepository.selectModel(provider.id, model.id)
                                     } else {
-                                        message = "请先启用提供商与模型" to true
+                                        message = context.getString(R.string.st_models_enable_first) to true
                                     }
                                 },
                             )
@@ -270,9 +289,13 @@ internal fun ProviderModelsTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(text = "取消", onClick = { selectionMode = false })
+                    TextButton(text = stringResource(R.string.st_cancel), onClick = { selectionMode = false })
                     TextButton(
-                        text = if (checkedIds.isEmpty()) "删除" else "删除 ${checkedIds.size} 个",
+                        text = if (checkedIds.isEmpty()) {
+                            stringResource(R.string.st_delete)
+                        } else {
+                            stringResource(R.string.st_models_delete_count, checkedIds.size)
+                        },
                         enabled = checkedIds.isNotEmpty(),
                         colors = ButtonDefaults.textButtonColorsPrimary(
                             color = MiuixTheme.colorScheme.error,
@@ -285,19 +308,28 @@ internal fun ProviderModelsTab(
                                 GlassDialog(
                                     show = show,
                                     backdrop = backdrop,
-                                    title = "删除模型",
-                                    summary = "确定删除选中的 ${ids.size} 个模型吗？无法撤销。",
+                                    title = stringResource(R.string.st_model_delete_title),
+                                    summary = pluralStringResource(
+                                        R.plurals.st_models_delete_batch_summary,
+                                        ids.size,
+                                        ids.size,
+                                    ),
                                     onDismissRequest = { show = false },
                                     onDismissFinished = { onShowDialog(null) },
                                 ) {
                                     NekoGlassDialogActions(
-                                        confirmText = "删除",
+                                        cancelText = stringResource(R.string.st_cancel),
+                                        confirmText = stringResource(R.string.st_delete),
                                         destructive = true,
                                         onCancel = { show = false },
                                         onConfirm = {
                                             show = false
                                             settingsRepository.deleteModels(provider.id, ids)
-                                            message = "已删除 ${ids.size} 个模型" to false
+                                            message = context.resources.getQuantityString(
+                                                R.plurals.st_models_deleted_count,
+                                                ids.size,
+                                                ids.size,
+                                            ) to false
                                             selectionMode = false
                                         },
                                     )
@@ -318,7 +350,15 @@ internal fun ProviderModelsTab(
         onConfirm = { fetched, adopted ->
             pendingImport = null
             val result = settingsRepository.mergeRemoteModels(provider.id, fetched, adopted)
-            message = (if (adopted.isEmpty()) "模型列表已是最新" else "已添加 ${result.addedCount} 个模型") to false
+            message = (if (adopted.isEmpty()) {
+                context.getString(R.string.st_models_up_to_date)
+            } else {
+                context.resources.getQuantityString(
+                    R.plurals.st_models_added_count,
+                    result.addedCount,
+                    result.addedCount,
+                )
+            }) to false
         },
     )
 }
@@ -387,10 +427,10 @@ private fun ModelRow(
             ) {
                 protocolBadge?.let { TagChip(text = it) }
                 model.effectiveContextWindow?.let { TagChip(text = formatTokenCount(it)) }
-                if (model.supportsReasoning) TagChip(text = "思考")
-                if (!model.supportsVision) TagChip(text = "纯文本")
-                if (!model.isEnabled) TagChip(text = "已停用")
-                if (isCurrent) TagChip(text = "当前", tone = TagChipTone.Emphasized)
+                if (model.supportsReasoning) TagChip(text = stringResource(R.string.st_models_tag_thinking))
+                if (!model.supportsVision) TagChip(text = stringResource(R.string.st_models_tag_text_only))
+                if (!model.isEnabled) TagChip(text = stringResource(R.string.st_disabled_tag))
+                if (isCurrent) TagChip(text = stringResource(R.string.st_current_tag), tone = TagChipTone.Emphasized)
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
@@ -404,7 +444,7 @@ private fun ModelRow(
             IconButton(onClick = onEdit, enabled = enabled) {
                 Icon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.Tune),
-                    contentDescription = "编辑模型参数",
+                    contentDescription = stringResource(R.string.st_models_edit_desc),
                     modifier = Modifier.size(22.dp),
                     tint = scheme.onSurfaceVariantActions,
                 )

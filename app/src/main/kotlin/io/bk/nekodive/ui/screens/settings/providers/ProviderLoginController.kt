@@ -3,6 +3,8 @@
 
 package io.bk.nekodive.ui.screens.settings.providers
 
+import android.content.Context
+import io.bk.nekodive.R
 import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.data.provider.ProviderAuthMode
 import io.bk.nekodive.data.provider.ProviderSetting
@@ -33,8 +35,9 @@ internal data class LoginUiState(
     val isBusy: Boolean get() = phase != LoginPhase.Idle
 }
 
-/** 账号登录流程归属当前配置页；切到浏览器不会取消，离开页面时随作用域一起结束。 */
+/** Scopes the account sign-in flow to the config screen; switching to the browser keeps it alive, leaving the screen cancels it. */
 internal class ProviderLoginController(
+    private val context: Context,
     private val providerId: String,
     private val scope: CoroutineScope,
     private val settingsRepository: SettingsRepository,
@@ -70,10 +73,18 @@ internal class ProviderLoginController(
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                _state.update { it.copy(message = "已登录，模型同步失败，请在模型页重新拉取") }
+                _state.update { it.copy(message = context.getString(R.string.st_prov_login_sync_failed)) }
                 return@run
             }
-            _state.update { it.copy(message = "已登录，同步了 $synced 个模型") }
+            _state.update {
+                it.copy(
+                    message = context.resources.getQuantityString(
+                        R.plurals.st_prov_login_synced_models,
+                        synced,
+                        synced,
+                    ),
+                )
+            }
         }
     }
 
@@ -85,7 +96,9 @@ internal class ProviderLoginController(
             _state.update {
                 it.copy(
                     account = null,
-                    message = if (revoked == false) "已退出登录，远端撤销未确认" else "已退出登录",
+                    message = context.getString(
+                        if (revoked == false) R.string.st_prov_logout_unconfirmed else R.string.st_prov_logout_done,
+                    ),
                 )
             }
         }
@@ -108,8 +121,8 @@ internal class ProviderLoginController(
                 _state.update {
                     it.copy(
                         message = when (phase) {
-                            LoginPhase.Disconnecting -> "退出登录失败，请重试"
-                            else -> error.message ?: "登录失败，请重试"
+                            LoginPhase.Disconnecting -> context.getString(R.string.st_prov_logout_failed)
+                            else -> error.message ?: context.getString(R.string.st_prov_login_failed)
                         },
                     )
                 }

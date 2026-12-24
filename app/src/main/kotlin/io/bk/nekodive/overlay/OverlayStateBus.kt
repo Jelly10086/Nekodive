@@ -21,7 +21,7 @@ data class OverlayUiState(
     val serviceRunning: Boolean = false,
     val capsuleVisible: Boolean = false,
     val capsuleState: AgentCapsuleState = AgentCapsuleState.Idle,
-    val capsuleLabel: String = "等待中",
+    val capsuleLabel: String = "",
     val replyVisible: Boolean = false,
     val replyText: String = "",
     val replyStreaming: Boolean = false,

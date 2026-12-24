@@ -24,8 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.SettingsRepository
 import io.bk.nekodive.mcp.McpServer
@@ -71,14 +73,14 @@ fun McpSettingsScreen(
     }
 
     NekoScaffoldPage(
-        title = "MCP 服务",
+        title = stringResource(R.string.st_item_mcp_server),
         onBack = onBack,
         overlay = { backdrop ->
             GlassDialog(
                 show = showPortDialog,
                 backdrop = backdrop,
-                title = "监听端口",
-                summary = "范围：1024 ~ 65535",
+                title = stringResource(R.string.st_mcp_port),
+                summary = stringResource(R.string.st_mcp_port_range),
                 onDismissRequest = { showPortDialog = false },
             ) {
                 GlassTextField(
@@ -89,7 +91,8 @@ fun McpSettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 NekoGlassDialogActions(
-                    confirmText = "保存",
+                    cancelText = stringResource(R.string.st_cancel),
+                    confirmText = stringResource(R.string.st_save),
                     onCancel = { showPortDialog = false },
                     onConfirm = {
                         val parsed = portTextState.text.toString().toIntOrNull()
@@ -109,11 +112,11 @@ fun McpSettingsScreen(
                     .padding(bottom = 12.dp),
             ) {
                 SwitchPreference(
-                    title = "启用服务",
+                    title = stringResource(R.string.st_mcp_enable),
                     summary = when {
-                        serverStatus.error != null -> "启动失败：${serverStatus.error}"
-                        serverStatus.running -> "运行中"
-                        else -> "已停止"
+                        serverStatus.error != null -> stringResource(R.string.st_mcp_status_failed, serverStatus.error.orEmpty())
+                        serverStatus.running -> stringResource(R.string.st_mcp_status_running)
+                        else -> stringResource(R.string.st_mcp_status_stopped)
                     },
                     checked = settings.mcp.enabled,
                     onCheckedChange = { enabled ->
@@ -121,16 +124,20 @@ fun McpSettingsScreen(
                     },
                 )
                 ArrowPreference(
-                    title = "服务地址",
+                    title = stringResource(R.string.st_mcp_endpoint),
                     summary = endpointUrl,
                     onClick = {
                         val clipboard = context.getSystemService(ClipboardManager::class.java)
                         clipboard?.setPrimaryClip(ClipData.newPlainText("MCP Endpoint", endpointUrl))
-                        Toast.makeText(context, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.st_copied_to_clipboard),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     },
                 )
                 ArrowPreference(
-                    title = "监听端口",
+                    title = stringResource(R.string.st_mcp_port),
                     endActions = {
                         Text(
                             text = settings.mcp.port.toString(),
@@ -148,31 +155,39 @@ fun McpSettingsScreen(
         }
 
         item(key = "mcp_token") {
-            SmallTitle(text = "访问令牌")
+            SmallTitle(text = stringResource(R.string.st_mcp_group_token))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
                 ArrowPreference(
-                    title = "当前令牌",
-                    summary = settings.mcp.bearerToken.ifBlank { "生成中" },
+                    title = stringResource(R.string.st_mcp_current_token),
+                    summary = settings.mcp.bearerToken.ifBlank { stringResource(R.string.st_mcp_token_generating) },
                     onClick = {
                         val clipboard = context.getSystemService(ClipboardManager::class.java)
                         clipboard?.setPrimaryClip(
                             ClipData.newPlainText("MCP Token", settings.mcp.bearerToken),
                         )
-                        Toast.makeText(context, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.st_copied_to_clipboard),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     },
                 )
                 ArrowPreference(
-                    title = "重新生成",
-                    summary = "旧令牌将失效",
+                    title = stringResource(R.string.st_mcp_regenerate_token),
+                    summary = stringResource(R.string.st_mcp_regenerate_token_summary),
                     onClick = {
                         settingsRepository.updateMcp {
                             it.copy(bearerToken = generateBearerToken())
                         }
-                        Toast.makeText(context, "已重新生成", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.st_mcp_regenerated),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     },
                 )
             }

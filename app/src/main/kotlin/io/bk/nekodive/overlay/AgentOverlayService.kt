@@ -31,7 +31,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.NotificationCompat
+import io.bk.nekodive.NekoDiveApp
 import io.bk.nekodive.R
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.ui.kit.components.AgentReplyWindow
 import io.bk.nekodive.ui.kit.components.AgentStatusCapsule
 import io.bk.nekodive.ui.kit.theme.AppearanceSettings
@@ -43,6 +45,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -72,11 +75,12 @@ class AgentOverlayService : Service() {
     private var replyHideJob: Job? = null
     private var pointerHideJob: Job? = null
     private var windowsAttached = false
+    private var stateObserversStarted = false
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WindowManager::class.java)
-        previewRunner = PreviewExecutionRunner(serviceScope)
+        previewRunner = PreviewExecutionRunner(this, serviceScope)
         createNotificationChannel()
         startAsForeground()
         OverlayStateBus.setServiceRunning(true)
@@ -303,7 +307,9 @@ class AgentOverlayService : Service() {
                 ) {
                     AgentStatusCapsule(
                         state = state.capsuleState,
-                        label = state.capsuleLabel,
+                        label = state.capsuleLabel.ifEmpty {
+                            AppLocaleManager.string(this@AgentOverlayService, R.string.rt_status_idle)
+                        },
                         isEditing = capsuleEditing,
                         onTextClick = { updateCapsuleEditing(true) },
                         onSubmitText = { text ->
@@ -331,9 +337,31 @@ class AgentOverlayService : Service() {
         windowManager.addView(rView, rParams)
         windowManager.addView(cView, cParams)
         windowsAttached = true
+        applyKeepScreenOn(NekoDiveApp.from(this).keepScreenOnActive.value)
     }
 
     private fun observeOverlayState() {
+        if (stateObserversStarted) return
+        stateObserversStarted = true
+
+        serviceScope.launch {
+            NekoDiveApp.from(this@AgentOverlayService).keepScreenOnActive.collect { enabled ->
+                applyKeepScreenOn(enabled)
+            }
+        }
+
+        serviceScope.launch {
+            AppLocaleManager.languageFlow.drop(1).collect {
+                createNotificationChannel()
+                startAsForeground()
+                if (windowsAttached) {
+                    detachWindows()
+                    if (Settings.canDrawOverlays(this@AgentOverlayService)) {
+                        attachWindows()
+                    }
+                }
+            }
+        }
         serviceScope.launch {
             OverlayStateBus.state
                 .map { it.capsuleVisible }
@@ -406,10 +434,27 @@ class AgentOverlayService : Service() {
         }
     }
 
+    private fun applyKeepScreenOn(enabled: Boolean) {
+        capsuleView?.keepScreenOn = enabled
+        replyView?.keepScreenOn = enabled
+        val params = capsuleParams ?: return
+        val view = capsuleView ?: return
+        val updatedFlags = if (enabled) {
+            params.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        } else {
+            params.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
+        }
+        if (updatedFlags != params.flags) {
+            params.flags = updatedFlags
+            safeUpdateLayout(view, params)
+        }
+    }
+
     private fun detachWindows() {
         if (!windowsAttached) return
         windowsAttached = false
 
+        applyKeepScreenOn(false)
         capsuleView?.let { safeRemoveView(it) }
         replyView?.let { safeRemoveView(it) }
         pointerView?.let { safeRemoveView(it) }
@@ -521,11 +566,11 @@ class AgentOverlayService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Nekodive 悬浮窗",
+            AppLocaleManager.string(this, R.string.rt_overlay_notif_channel),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
             setShowBadge(false)
-            description = "状态胶囊、光标与字幕悬浮窗"
+            description = AppLocaleManager.string(this@AgentOverlayService, R.string.rt_overlay_notif_channel_desc)
         }
         manager.createNotificationChannel(channel)
     }
@@ -546,8 +591,8 @@ class AgentOverlayService : Service() {
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("悬浮窗运行中")
-            .setContentText("点击打开应用")
+            .setContentTitle(AppLocaleManager.string(this, R.string.rt_overlay_notif_title))
+            .setContentText(AppLocaleManager.string(this, R.string.rt_overlay_notif_text))
             .setOngoing(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)

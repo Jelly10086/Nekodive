@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="st_cancel">Cancel</string>
+    <string name="st_confirm">OK</string>
+    <string name="st_save">Save</string>
+    <string name="st_saved">Saved</string>
+    <string name="st_create">Create</string>
+    <string name="st_delete">Delete</string>
+    <string name="st_remove">Remove</string>
+    <string name="st_restore">Restore</string>
+    <string name="st_back">Back</string>
+    <string name="st_refresh">Refresh</string>
+    <string name="st_refreshed">Refreshed</string>
+    <string name="st_copied">Copied</string>
+    <string name="st_copied_to_clipboard">Copied to clipboard</string>
+    <string name="st_reset_done">Reset</string>
+    <string name="st_show">Show</string>
+    <string name="st_hide">Hide</string>
+    <string name="st_expand">Expand</string>
+    <string name="st_collapse">Collapse</string>
+    <string name="st_select_all">Select all</string>
+    <string name="st_deselect_all">Deselect all</string>
+    <string name="st_no_matches">No matches</string>
+    <string name="st_enable">Enable</string>
+    <string name="st_disabled_tag">Disabled</string>
+    <string name="st_current_tag">Current</string>
+    <string name="st_failed_with_reason">Failed: %1$s</string>
+
+    <!-- Settings root -->
+    <string name="st_title_settings">Settings</string>
+    <string name="st_group_general">General</string>
+    <string name="st_language_title">Language</string>
+    <string name="st_keep_screen_on_title">Keep screen on while running</string>
+    <string name="st_item_appearance">Appearance</string>
+    <string name="st_item_model_providers">Model providers</string>
+    <string name="st_group_runtime">Runtime</string>
+    <string name="st_item_permissions_engine">Permissions &amp; engine</string>
+    <string name="st_item_overlay_voice">Overlay &amp; voice</string>
+    <string name="st_item_logs">Logs</string>
+    <string name="st_group_extensions">Extensions</string>
+    <string name="st_item_mcp_server">MCP server</string>
+    <string name="st_group_other">Other</string>
+    <string name="st_item_about">About</string>
+
+    <!-- Appearance -->
+    <string name="st_appearance_theme_light">Light</string>
+    <string name="st_appearance_theme_dark">Dark</string>
+    <string name="st_appearance_follow_system">Follow system</string>
+    <string name="st_appearance_monet">Dynamic color</string>
+    <string name="st_appearance_monet_unsupported">Not supported by this theme</string>
+    <string name="st_appearance_palette_style">Palette style</string>
+    <string name="st_palette_tonal_spot">Tonal Spot</string>
+    <string name="st_palette_neutral">Neutral</string>
+    <string name="st_palette_vibrant">Vibrant</string>
+    <string name="st_palette_expressive">Expressive</string>
+    <string name="st_palette_rainbow">Rainbow</string>
+    <string name="st_palette_fruit_salad">Fruit Salad</string>
+    <string name="st_palette_monochrome">Monochrome</string>
+    <string name="st_palette_fidelity">Fidelity</string>
+    <string name="st_palette_content">Content</string>
+    <string name="st_palette_cmf">CMF</string>
+    <string name="st_appearance_accent_color">Accent color</string>
+    <string name="st_accent_follow_system">Follow system</string>
+    <string name="st_accent_blue">Blue</string>
+    <string name="st_accent_purple">Purple</string>
+    <string name="st_accent_pink">Pink</string>
+    <string name="st_accent_red">Red</string>
+    <string name="st_accent_orange">Orange</string>
+    <string name="st_accent_yellow">Yellow</string>
+    <string name="st_accent_green">Green</string>
+    <string name="st_accent_cyan">Cyan</string>
+    <string name="st_appearance_pure_black">Pure black dark mode</string>
+    <string name="st_appearance_group_interface">Interface</string>
+    <string name="st_appearance_progressive_blur">Progressive blur</string>
+    <string name="st_appearance_ui_scale">UI scale</string>
+    <string name="st_appearance_ui_scale_range">Range: 80% - 110%</string>
+
+    <!-- Permissions & engine -->
+    <string name="st_perm_group_permissions">Permissions</string>
+    <string name="st_perm_one_click_grant">Grant all</string>
+    <string name="st_perm_one_click_grant_summary">Grant permissions via Shizuku or Root</string>
+    <string name="st_perm_grant_success">Permissions granted</string>
+    <string name="st_perm_grant_failed">Failed to grant permissions</string>
+    <string name="st_perm_accessibility">Accessibility service</string>
+    <string name="st_perm_accessibility_summary">Read screen layout and perform gestures</string>
+    <string name="st_perm_status_enabled">Enabled</string>
+    <string name="st_perm_status_disabled">Disabled</string>
+    <string name="st_perm_status_granted">Granted</string>
+    <string name="st_perm_status_not_granted">Not granted</string>
+    <string name="st_perm_status_pending">Pending</string>
+    <string name="st_perm_shizuku_connected">Connected</string>
+    <string name="st_perm_shizuku_granted_waiting">Granted, waiting to connect</string>
+    <string name="st_perm_shizuku_tap_to_grant">Tap to grant</string>
+    <string name="st_perm_shizuku_not_running">Not running</string>
+    <string name="st_perm_shizuku_start_first">Start Shizuku first</string>
+    <string name="st_perm_overlay">Display over other apps</string>
+    <string name="st_perm_overlay_summary">Show capsule, cursor, and subtitles</string>
+    <string name="st_perm_notifications">Notifications</string>
+    <string name="st_perm_notifications_summary">Foreground service status notification</string>
+    <string name="st_perm_microphone">Microphone</string>
+    <string name="st_perm_microphone_summary">Voice input</string>
+    <string name="st_perm_group_execution">Execution &amp; performance</string>
+    <string name="st_perm_root_status">Root status</string>
+    <string name="st_perm_root_daemon_online">Daemon online</string>
+    <string name="st_perm_root_detected">Root detected</string>
+    <string name="st_perm_root_not_detected">Root not detected</string>
+    <string name="st_perm_status_online">Online</string>
+    <string name="st_perm_status_available">Available</string>
+    <string name="st_perm_status_unavailable">Unavailable</string>
+    <string name="st_perm_root_latency">Response latency %1$d ms</string>
+    <string name="st_perm_root_daemon_not_running">Daemon not running</string>
+    <string name="st_perm_root_acceleration">Root acceleration</string>
+    <string name="st_perm_ui_tree_diff">Incremental UI tree diff</string>
+
+    <!-- Overlay & voice -->
+    <string name="st_ov_preview_title">Preview execution</string>
+    <string name="st_ov_preview_summary">Demonstrate capsule, cursor, and subtitles</string>
+    <string name="st_ov_group_overlay">Overlay</string>
+    <string name="st_ov_floating_capsule">Floating capsule</string>
+    <string name="st_ov_cursor_glow">Cursor glow</string>
+    <string name="st_ov_reply_subtitles">Reply subtitle window</string>
+    <string name="st_ov_reset_capsule_pos">Reset capsule position</string>
+    <string name="st_ov_reset_capsule_pos_summary">Restore default position</string>
+    <string name="st_ov_group_voice">Voice recognition</string>
+    <string name="st_ov_voice_engine">Recognition engine</string>
+    <string name="st_ov_voice_engine_auto">Auto</string>
+    <string name="st_ov_voice_engine_custom">Custom API</string>
+    <string name="st_ov_voice_engine_gemini">Gemini native</string>
+    <string name="st_ov_voice_engine_system">System speech</string>
+    <string name="st_ov_auto_stop_silence">Stop automatically on silence</string>
+    <string name="st_ov_auto_stop_silence_summary">Finish and transcribe after a pause</string>
+    <string name="st_ov_audio_ducking">Audio ducking</string>
+    <string name="st_ov_audio_ducking_summary">Lower media volume during voice input</string>
+    <string name="st_ov_endpoint_title">API endpoint</string>
+    <string name="st_ov_endpoint_empty_summary">Not set (uses signed-in account or built-in provider)</string>
+    <string name="st_ov_dialog_endpoint_title">Voice API endpoint</string>
+    <string name="st_ov_dialog_endpoint_summary">Compatible with POST /audio/transcriptions, e.g. https://api.openai.com/v1</string>
+    <string name="st_ov_api_key_title">API key</string>
+    <string name="st_ov_api_key_configured">Configured</string>
+    <string name="st_ov_api_key_not_configured">Not configured</string>
+    <string name="st_ov_dialog_api_key_title">Voice API key</string>
+    <string name="st_ov_dialog_api_key_summary">Leave blank to clear the saved key</string>
+    <string name="st_ov_model_title">Recognition model</string>
+    <string name="st_ov_dialog_model_summary">e.g. whisper-1, whisper-large-v3-turbo, or FunAudioLLM/SenseVoiceSmall</string>
+    <string name="st_ov_language_title">Recognition language</string>
+    <string name="st_ov_dialog_language_summary">ISO language code (e.g. zh, en), or auto to detect</string>
+    <string name="st_ov_group_policy">Execution policy</string>
+    <string name="st_ov_confirmation_policy">Confirmation policy</string>
+    <string name="st_ov_confirm_ask">Ask when needed</string>
+    <string name="st_ov_confirm_auto">Run automatically</string>
+    <string name="st_ov_confirm_observe">Observe only</string>
+
+    <!-- MCP -->
+    <string name="st_mcp_enable">Enable server</string>
+    <string name="st_mcp_status_failed">Failed to start: %1$s</string>
+    <string name="st_mcp_status_running">Running</string>
+    <string name="st_mcp_status_stopped">Stopped</string>
+    <string name="st_mcp_endpoint">Endpoint</string>
+    <string name="st_mcp_port">Port</string>
+    <string name="st_mcp_port_range">Range: 1024 - 65535</string>
+    <string name="st_mcp_group_token">Access token</string>
+    <string name="st_mcp_current_token">Current token</string>
+    <string name="st_mcp_token_generating">Generating…</string>
+    <string name="st_mcp_regenerate_token">Regenerate</string>
+    <string name="st_mcp_regenerate_token_summary">Previous token will be invalidated</string>
+    <string name="st_mcp_regenerated">Regenerated</string>
+
+    <!-- About -->
+    <string name="st_about_cannot_open_link">Unable to open link</string>
+    <string name="st_about_up_to_date">Already up to date (%1$s)</string>
+    <string name="st_about_new_version_title">New version %1$s</string>
+    <string name="st_about_later">Later</string>
+    <string name="st_about_download">Download</string>
+    <string name="st_about_build_type">Build type</string>
+    <string name="st_about_package_name">Package name</string>
+    <string name="st_about_android_version">Android version</string>
+    <string name="st_about_developer">Developer</string>
+    <string name="st_about_other">Other</string>
+    <string name="st_about_repository">Repository</string>
+    <string name="st_about_repository_summary">Open source under GPL-3.0</string>
+    <string name="st_about_check_updates">Check for updates</string>
+    <string name="st_about_checking_updates">Checking…</string>
+    <string name="st_about_releases">Releases</string>
+    <string name="st_about_acknowledgements">Acknowledgements</string>
+    <string name="st_about_credits_intro">Nekodive uses parts or all of the following projects. Thanks to their developers for their support (in no particular order).</string>
+
+    <!-- Providers -->
+    <string name="st_prov_done_reorder">Done sorting</string>
+    <string name="st_prov_reorder">Sort</string>
+    <string name="st_prov_remove_title">Remove provider</string>
+    <string name="st_prov_remove_summary">All models and credentials for \"%1$s\" will be deleted. This cannot be undone.</string>
+    <string name="st_prov_search_label">Search providers</string>
+    <string name="st_prov_add_section">Add provider</string>
+    <string name="st_prov_add_custom_title">Add custom provider</string>
+    <string name="st_prov_add_custom_summary">Custom endpoint and protocol</string>
+    <string name="st_prov_search_results">Search results</string>
+    <string name="st_prov_configured">Configured</string>
+    <string name="st_prov_empty">No providers</string>
+    <string name="st_prov_reorder_section">Reorder</string>
+    <string name="st_prov_search_results_count">Search results (%1$d)</string>
+    <string name="st_prov_enabled_count">Enabled (%1$d)</string>
+    <string name="st_prov_disabled_count">Disabled (%1$d)</string>
+    <plurals name="st_prov_model_count">
+        <item quantity="one">%1$d model</item>
+        <item quantity="other">%1$d models</item>
+    </plurals>
+    <string name="st_prov_multi_protocol">Multi-protocol</string>
+    <string name="st_prov_move_up">Move up</string>
+    <string name="st_prov_move_down">Move down</string>
+    <string name="st_prov_no_base_url">Endpoint not set</string>
+
+    <string name="st_prov_error_name_empty">Name cannot be empty</string>
+    <string name="st_prov_error_invalid_base_url">Base URL must be a valid HTTP(S) address</string>
+
+    <string name="st_prov_tab_config">Config</string>
+    <string name="st_prov_tab_models">Models</string>
+    <string name="st_prov_new_title">New provider</string>
+    <string name="st_prov_created">Created</string>
+    <string name="st_prov_saved_disabled">Saved (disabled)</string>
+    <string name="st_prov_testing">Testing…</string>
+    <string name="st_prov_section_connection">Connection</string>
+    <string name="st_prov_field_name">Name</string>
+    <string name="st_prov_section_protocol_auth">Protocol &amp; auth</string>
+    <string name="st_prov_protocol">Protocol</string>
+    <string name="st_prov_auth_mode">Authentication</string>
+    <string name="st_prov_auth_api_key">API key</string>
+    <string name="st_prov_auth_account">Account sign-in</string>
+    <string name="st_prov_test_connection">Test connection</string>
+    <string name="st_prov_section_status">Status</string>
+    <string name="st_prov_section_system_prompt">System prompt</string>
+    <string name="st_prov_system_prompt_hint">Leave blank to use the default prompt</string>
+    <string name="st_prov_reset_defaults">Reset to defaults</string>
+    <string name="st_prov_reset_summary">Reset connection settings for \"%1$s\" to defaults while keeping its models.</string>
+    <string name="st_prov_reset_done">Defaults restored</string>
+    <string name="st_prov_example_base_url">e.g. %1$s</string>
+
+    <string name="st_prov_account_title">%1$s account</string>
+    <string name="st_prov_account_loading">Checking sign-in status…</string>
+    <string name="st_prov_account_preparing">Preparing authorization…</string>
+    <string name="st_prov_account_complete_in_browser">Complete authorization in your browser</string>
+    <string name="st_prov_account_syncing_models">Syncing models…</string>
+    <string name="st_prov_account_signing_out">Signing out…</string>
+    <string name="st_prov_account_sign_in_device_code">Sign in with device code</string>
+    <string name="st_prov_account_sign_in_browser">Sign in with browser</string>
+    <string name="st_prov_account_expired">Session expired. Please sign in again.</string>
+    <string name="st_prov_account_no_plan">This account does not have an active plan</string>
+    <string name="st_prov_account_signed_in">Signed in</string>
+    <string name="st_prov_account_open_browser">Open browser</string>
+    <string name="st_prov_account_reauthorize">Re-authorize</string>
+    <string name="st_prov_account_sign_in_with">Sign in with %1$s</string>
+    <string name="st_prov_account_manage_usage">Manage usage</string>
+    <string name="st_prov_account_sign_out">Sign out</string>
+    <string name="st_prov_error_no_browser">No browser app found</string>
+    <string name="st_prov_error_cannot_open_browser">Unable to open browser</string>
+
+    <string name="st_prov_login_sync_failed">Signed in, but model sync failed. Fetch models from the Models tab.</string>
+    <plurals name="st_prov_login_synced_models">
+        <item quantity="one">Signed in and synced %1$d model</item>
+        <item quantity="other">Signed in and synced %1$d models</item>
+    </plurals>
+    <string name="st_prov_logout_unconfirmed">Signed out (remote revocation unconfirmed)</string>
+    <string name="st_prov_logout_done">Signed out</string>
+    <string name="st_prov_logout_failed">Sign-out failed. Please try again.</string>
+    <string name="st_prov_login_failed">Sign-in failed. Please try again.</string>
+
+    <!-- Model editor -->
+    <string name="st_model_error_context_positive">Context length must be a positive integer</string>
+    <string name="st_model_error_max_output_positive">Max output must be a positive integer</string>
+    <string name="st_model_add_title">Add model</string>
+    <string name="st_model_saved_toast">Saved %1$s</string>
+    <string name="st_model_delete_title">Delete model</string>
+    <string name="st_model_delete_summary">Delete \"%1$s\"? This cannot be undone.</string>
+    <string name="st_model_section_basic">Basic info</string>
+    <string name="st_model_field_display_name">Display name</string>
+    <string name="st_model_field_id">Model ID</string>
+    <string name="st_model_error_duplicate_id">A model with this ID already exists for this provider</string>
+    <string name="st_model_field_context_length">Context length (tokens)</string>
+    <string name="st_model_context_approx">Approx. %1$s</string>
+    <string name="st_model_context_auto_hint">Leave blank to estimate automatically</string>
+    <string name="st_model_field_max_output">Max output (tokens)</string>
+    <string name="st_model_vision_title">Vision input</string>
+    <string name="st_model_vision_summary">Only reads the UI tree when disabled</string>
+    <string name="st_model_section_thinking">Thinking</string>
+    <string name="st_model_supports_thinking">Supports thinking</string>
+    <string name="st_model_thinking_manual">Set manually</string>
+    <string name="st_model_thinking_auto_supported">Auto-detected: supported</string>
+    <string name="st_model_thinking_auto_unsupported">Auto-detected: not supported</string>
+    <string name="st_model_allow_disable_thinking">Allow disabling thinking</string>
+    <string name="st_model_effort_hint">Only the default level is offered when none are checked</string>
+    <string name="st_model_reset_thinking">Reset to auto-detect</string>
+    <string name="st_model_section_protocol">Request protocol</string>
+    <string name="st_model_follow_provider">Follow provider</string>
+    <string name="st_model_field_base_url_optional">Base URL (optional)</string>
+    <string name="st_model_section_custom_body">Model request body</string>
+
+    <!-- Models tab -->
+    <string name="st_models_list_count">Models (%1$d)</string>
+    <string name="st_models_match_count">Matched %1$d / %2$d</string>
+    <plurals name="st_models_synced_remote">
+        <item quantity="one">Synced %1$d remote model</item>
+        <item quantity="other">Synced %1$d remote models</item>
+    </plurals>
+    <string name="st_models_remote_empty">No usable chat models returned by remote</string>
+    <string name="st_models_up_to_date">Model list is up to date</string>
+    <string name="st_models_section_manage">Model management</string>
+    <string name="st_models_fetching">Fetching…</string>
+    <string name="st_models_fetch">Fetch models</string>
+    <string name="st_models_fetch_unsupported">Fetching not supported; add models manually</string>
+    <string name="st_models_add_manual">Add manually</string>
+    <string name="st_models_search_label">Search models</string>
+    <string name="st_models_empty">No models</string>
+    <string name="st_models_selected_count">%1$d selected</string>
+    <string name="st_models_enable_first">Enable the provider and model first</string>
+    <string name="st_models_delete_count">Delete %1$d</string>
+    <plurals name="st_models_delete_batch_summary">
+        <item quantity="one">Delete %1$d selected model? This cannot be undone.</item>
+        <item quantity="other">Delete %1$d selected models? This cannot be undone.</item>
+    </plurals>
+    <plurals name="st_models_deleted_count">
+        <item quantity="one">Deleted %1$d model</item>
+        <item quantity="other">Deleted %1$d models</item>
+    </plurals>
+    <plurals name="st_models_added_count">
+        <item quantity="one">Added %1$d model</item>
+        <item quantity="other">Added %1$d models</item>
+    </plurals>
+    <string name="st_models_tag_thinking">Thinking</string>
+    <string name="st_models_tag_text_only">Text only</string>
+    <string name="st_models_edit_desc">Edit model parameters</string>
+
+    <!-- Request editors -->
+    <string name="st_req_section_headers">Headers</string>
+    <string name="st_req_custom_headers">Custom headers</string>
+    <plurals name="st_req_headers_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="st_req_header_name">Name</string>
+    <string name="st_req_header_value">Value</string>
+    <string name="st_req_delete_header">Delete header</string>
+    <string name="st_req_add_header">Add header</string>
+    <string name="st_req_section_body">Request body</string>
+    <string name="st_req_custom_body">Custom request body</string>
+    <string name="st_req_custom_body_summary">JSON object, e.g. {\"temperature\": 0.6}</string>
+
+    <!-- Remote model import sheet -->
+    <string name="st_import_summary_count">%1$d new / %2$d total</string>
+    <string name="st_import_update_metadata_only">Update metadata only</string>
+    <plurals name="st_import_add_count">
+        <item quantity="one">Add %1$d model</item>
+        <item quantity="other">Add %1$d models</item>
+    </plurals>
+</resources>

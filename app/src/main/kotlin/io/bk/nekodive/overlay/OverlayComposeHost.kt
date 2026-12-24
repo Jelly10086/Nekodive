@@ -19,6 +19,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import io.bk.nekodive.i18n.AppLocaleManager
 
 /**
  * Provides the Lifecycle, SavedState, and ViewModelStore owners required to host
@@ -65,7 +66,8 @@ class OverlayComposeHost :
         content: @Composable () -> Unit,
     ): ComposeView {
         onCreate()
-        return ComposeView(context).apply {
+        val localized = AppLocaleManager.localizedContext(context)
+        return ComposeView(localized).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             attachTo(this)
             setContent(content)

@@ -4,12 +4,14 @@
 package io.bk.nekodive.agent
 
 import android.util.Log
+import io.bk.nekodive.R
 import io.bk.nekodive.data.AppSettings
 import io.bk.nekodive.data.CredentialStorage
 import io.bk.nekodive.data.VoiceEngineMode
 import io.bk.nekodive.data.provider.AccountProfile
 import io.bk.nekodive.data.provider.ApiProtocol
 import io.bk.nekodive.data.provider.ProviderSetting
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.provider.ProviderRequestException
 import io.bk.nekodive.model.provider.ProviderTransport
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +80,12 @@ class SpeechTranscriber(
         settings: AppSettings,
     ): TranscriptionOutcome = withContext(Dispatchers.IO) {
         if (wavBytes.size <= MIN_VALID_WAV_BYTES) {
-            return@withContext TranscriptionOutcome.Failure("录音太短，请重试")
+            return@withContext TranscriptionOutcome.Failure(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_voice_recording_too_short,
+                    "Recording too short, please try again",
+                ),
+            )
         }
         val voice = settings.overlayVoice
         val language = normalizeLanguage(voice.voiceLanguage)
@@ -86,14 +93,29 @@ class SpeechTranscriber(
 
         when (voice.voiceEngineMode) {
             VoiceEngineMode.System -> {
-                TranscriptionOutcome.FallbackToSystem("已选择系统语音识别")
+                TranscriptionOutcome.FallbackToSystem(
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_voice_fallback_system_selected,
+                        "System speech recognition selected",
+                    ),
+                )
             }
             VoiceEngineMode.GeminiNative -> {
-                TranscriptionOutcome.Failure("当前模型不支持原生音频输入，请切换至 Gemini 或调整识别引擎")
+                TranscriptionOutcome.Failure(
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_voice_gemini_native_unsupported,
+                        "Current model does not support native audio input. Switch to Gemini or change the speech engine.",
+                    ),
+                )
             }
             VoiceEngineMode.OpenAiCompatible -> {
                 val endpoint = resolveOpenAiCompatibleEndpoint(settings)
-                    ?: return@withContext TranscriptionOutcome.Failure("请先在「悬浮窗与语音」中配置接口地址和 API Key")
+                    ?: return@withContext TranscriptionOutcome.Failure(
+                        AppLocaleManager.stringOrFallback(
+                            R.string.rt_voice_configure_endpoint_first,
+                            "Please configure the endpoint URL and API key in Overlay & voice first",
+                        ),
+                    )
                 runOpenAiCompatible(wavBytes, endpoint, language, startedMs)
             }
             VoiceEngineMode.Auto -> {
@@ -123,7 +145,12 @@ class SpeechTranscriber(
                     return@withContext result
                 }
 
-                TranscriptionOutcome.FallbackToSystem("未配置云端转写接口")
+                TranscriptionOutcome.FallbackToSystem(
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_voice_no_cloud_endpoint,
+                        "No cloud transcription endpoint configured",
+                    ),
+                )
             }
         }
     }
@@ -228,18 +255,34 @@ class SpeechTranscriber(
             val elapsedMs = System.currentTimeMillis() - startedMs
             Log.i(TAG, "transcribe ok backend=account bytes=${wavBytes.size} chars=${text.length} ms=$elapsedMs")
             if (text.isBlank()) {
-                TranscriptionOutcome.Failure("未识别到语音")
+                TranscriptionOutcome.Failure(
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_voice_no_speech_recognized,
+                        "No speech recognized",
+                    ),
+                )
             } else {
                 TranscriptionOutcome.Success(text = text, backend = "account")
             }
         } catch (error: ProviderRequestException) {
             val status = error.status
             Log.w(TAG, "account transcribe failed status=$status msg=${error.message}")
-            TranscriptionOutcome.Failure(error.message ?: "语音转写失败")
+            TranscriptionOutcome.Failure(
+                error.message ?: AppLocaleManager.stringOrFallback(
+                    R.string.rt_voice_transcribe_failed,
+                    "Speech transcription failed",
+                ),
+            )
         } catch (error: Throwable) {
             coroutineContext.ensureActive()
             Log.w(TAG, "account transcribe error", error)
-            TranscriptionOutcome.Failure("语音转写失败：${error.message ?: error.javaClass.simpleName}")
+            TranscriptionOutcome.Failure(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_voice_transcribe_failed_detail,
+                    "Speech transcription failed: %1\$s",
+                    error.message ?: error.javaClass.simpleName,
+                ),
+            )
         }
     }
 
@@ -284,10 +327,32 @@ class SpeechTranscriber(
                 if (!response.isSuccessful) {
                     val detail = extractErrorMessage(raw)
                     val message = when (response.code) {
-                        401 -> "语音接口认证失败，请检查 API Key"
-                        404 -> "语音接口地址无效（HTTP 404）"
-                        429 -> "语音转写请求过于频繁"
-                        else -> "语音转写失败（HTTP ${response.code}）${detail?.let { "：$it" }.orEmpty()}"
+                        401 -> AppLocaleManager.stringOrFallback(
+                            R.string.rt_voice_auth_failed,
+                            "Speech API authentication failed. Check your API key.",
+                        )
+                        404 -> AppLocaleManager.stringOrFallback(
+                            R.string.rt_voice_endpoint_not_found,
+                            "Invalid speech API endpoint (HTTP 404)",
+                        )
+                        429 -> AppLocaleManager.stringOrFallback(
+                            R.string.rt_voice_rate_limited,
+                            "Too many speech transcription requests",
+                        )
+                        else -> if (detail != null) {
+                            AppLocaleManager.stringOrFallback(
+                                R.string.rt_voice_http_failed_detail,
+                                "Speech transcription failed (HTTP %1\$d): %2\$s",
+                                response.code,
+                                detail,
+                            )
+                        } else {
+                            AppLocaleManager.stringOrFallback(
+                                R.string.rt_voice_http_failed,
+                                "Speech transcription failed (HTTP %1\$d)",
+                                response.code,
+                            )
+                        }
                     }
                     return@coroutineScope TranscriptionOutcome.Failure(message)
                 }
@@ -295,14 +360,25 @@ class SpeechTranscriber(
                 val elapsedMs = System.currentTimeMillis() - startedMs
                 Log.i(TAG, "transcribe ok backend=${endpoint.label} model=${endpoint.model} bytes=${wavBytes.size} chars=${text.length} ms=$elapsedMs")
                 if (text.isBlank()) {
-                    TranscriptionOutcome.Failure("未识别到语音")
+                    TranscriptionOutcome.Failure(
+                        AppLocaleManager.stringOrFallback(
+                            R.string.rt_voice_no_speech_recognized,
+                            "No speech recognized",
+                        ),
+                    )
                 } else {
                     TranscriptionOutcome.Success(text = text, backend = endpoint.label)
                 }
             }
         } catch (error: IOException) {
             coroutineContext.ensureActive()
-            TranscriptionOutcome.Failure("网络请求失败：${error.message ?: error.javaClass.simpleName}")
+            TranscriptionOutcome.Failure(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_voice_network_failed,
+                    "Network request failed: %1\$s",
+                    error.message ?: error.javaClass.simpleName,
+                ),
+            )
         } finally {
             watcher.cancel()
         }

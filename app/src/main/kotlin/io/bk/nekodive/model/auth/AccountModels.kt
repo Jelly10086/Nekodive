@@ -6,7 +6,7 @@ package io.bk.nekodive.model.auth
 import io.bk.nekodive.data.provider.ProviderAuthMode
 import kotlinx.serialization.Serializable
 
-/** 登录页展示的账号摘要，不包含任何令牌。 */
+/** Account summary displayed on the sign-in screen without exposing any tokens. */
 data class AccountSummary(
     val email: String?,
     val displayName: String?,
@@ -14,7 +14,7 @@ data class AccountSummary(
     val planEnabled: Boolean,
 )
 
-/** 授权过程中需要用户在浏览器完成的步骤；设备码流程额外提供验证码。 */
+/** Browser authorization step required during sign-in; device-code flows also include a user code. */
 class LoginPrompt(
     val authorizationUrl: String,
     val userCode: String? = null,

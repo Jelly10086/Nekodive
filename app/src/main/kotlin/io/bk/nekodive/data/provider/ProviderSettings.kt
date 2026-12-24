@@ -3,55 +3,67 @@
 
 package io.bk.nekodive.data.provider
 
+import android.content.Context
+import io.bk.nekodive.R
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.skydive.SkydiveModels
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
-/** 模型请求使用的线协议，与服务商品牌及认证方式解耦。 */
+/** Wire protocol used for model requests, decoupled from provider brand and auth mode. */
 @Serializable
 enum class ApiProtocol(
     val displayName: String,
     val listLabel: String,
     val shortLabel: String,
     val placeholderBaseUrl: String,
-    val summary: String,
+    private val defaultSummary: String,
+    private val summaryResId: Int? = null,
 ) {
     ANTHROPIC_MESSAGES(
         displayName = "Anthropic Messages",
         listLabel = "Anthropic Messages",
         shortLabel = "Messages",
         placeholderBaseUrl = "https://api.example.com",
-        summary = "POST /v1/messages",
+        defaultSummary = "POST /v1/messages",
     ),
     OPENAI_RESPONSES(
         displayName = "OpenAI Responses",
         listLabel = "OpenAI Responses",
         shortLabel = "Responses",
         placeholderBaseUrl = "https://api.example.com/v1",
-        summary = "POST /responses",
+        defaultSummary = "POST /responses",
     ),
     OPENAI_CHAT_COMPLETIONS(
         displayName = "OpenAI Chat Completions",
         listLabel = "OpenAI Chat",
         shortLabel = "Chat",
         placeholderBaseUrl = "https://api.example.com/v1",
-        summary = "POST /chat/completions",
+        defaultSummary = "POST /chat/completions",
     ),
     GEMINI_GENERATE_CONTENT(
         displayName = "Gemini GenerateContent",
         listLabel = "Gemini",
         shortLabel = "Gemini",
         placeholderBaseUrl = GEMINI_DEFAULT_BASE_URL,
-        summary = "Google AI Studio 接口",
+        defaultSummary = "Google AI Studio API",
+        summaryResId = R.string.protocol_summary_gemini_ai_studio,
     ),
     GEMINI_VERTEX_AI(
         displayName = "Google Cloud Vertex AI",
         listLabel = "Vertex AI",
         shortLabel = "Vertex AI",
         placeholderBaseUrl = VERTEX_DEFAULT_BASE_URL,
-        summary = "Vertex AI 快速模式",
+        defaultSummary = "Vertex AI Express Mode",
+        summaryResId = R.string.protocol_summary_vertex_express,
     ),
     ;
+
+    val summary: String
+        get() = summaryResId?.let { AppLocaleManager.stringOrFallback(it, defaultSummary) } ?: defaultSummary
+
+    fun localizedSummary(context: Context): String =
+        summaryResId?.let { AppLocaleManager.string(context, it) } ?: defaultSummary
 
     val isOpenAi: Boolean get() = this == OPENAI_RESPONSES || this == OPENAI_CHAT_COMPLETIONS
     val isAnthropic: Boolean get() = this == ANTHROPIC_MESSAGES
@@ -62,7 +74,7 @@ enum class ApiProtocol(
         val UNIVERSAL: List<ApiProtocol> = listOf(ANTHROPIC_MESSAGES, OPENAI_RESPONSES, OPENAI_CHAT_COMPLETIONS)
         val GEMINI: List<ApiProtocol> = listOf(GEMINI_GENERATE_CONTENT, GEMINI_VERTEX_AI)
 
-        /** 单个模型可覆写的无状态协议，Vertex AI 依赖项目与区域配置，不开放单模型覆写。 */
+        /** Stateless protocols allowed as per-model overrides; Vertex AI requires project/location config. */
         val MODEL_OVERRIDABLE: List<ApiProtocol> = UNIVERSAL + GEMINI_GENERATE_CONTENT
     }
 }
@@ -115,7 +127,7 @@ enum class ReasoningEffort(
     ;
 
     companion object {
-        /** 可在模型编辑页勾选的显式档位。 */
+        /** Explicit effort levels selectable in the model editor. */
         val CONFIGURABLE: List<ReasoningEffort> = listOf(MINIMAL, LOW, MEDIUM, HIGH, XHIGH, MAX)
 
         fun fromWire(value: String?): ReasoningEffort? {
@@ -132,12 +144,19 @@ enum class ReasoningEffort(
 @Serializable
 enum class SpeedTier(
     val wireValue: String?,
-    val label: String,
+    private val defaultLabel: String,
+    private val labelResId: Int? = null,
 ) {
-    STANDARD(null, "标准"),
+    STANDARD(null, "Standard", R.string.speed_tier_standard),
     FAST("priority", "Fast"),
     ULTRA_FAST("ultrafast", "UltraFast"),
     ;
+
+    val label: String
+        get() = labelResId?.let { AppLocaleManager.stringOrFallback(it, defaultLabel) } ?: defaultLabel
+
+    fun localizedLabel(context: Context): String =
+        labelResId?.let { AppLocaleManager.string(context, it) } ?: defaultLabel
 
     fun next(supportsUltraFast: Boolean): SpeedTier = when (this) {
         STANDARD -> FAST
@@ -160,9 +179,10 @@ enum class ModelOrigin {
 }
 
 /**
- * 服务商下的单个模型。
+ * A single model under a provider.
  *
- * 带 `Override` 后缀的字段为用户手动覆写值，远端同步只更新自动探测的字段，覆写值始终优先。
+ * Fields ending with `Override` store user-defined overrides that take precedence over
+ * auto-detected metadata during remote catalog synchronization.
  */
 @Serializable
 data class ProviderModel(
@@ -193,12 +213,12 @@ data class ProviderModel(
     val effectiveContextWindow: Int? get() = contextWindowOverride ?: contextWindow
     val effectiveMaxOutputTokens: Int? get() = maxOutputTokensOverride ?: maxOutputTokens
 
-    /** 未知视觉能力时默认允许附带截图，只有明确声明不支持时才降级为纯文本。 */
+    /** Allows attaching screenshots unless vision support is explicitly disabled. */
     val supportsVision: Boolean get() = visionOverride ?: vision ?: true
 
     val supportsReasoning: Boolean get() = reasoningOverride ?: reasoning ?: false
 
-    /** 推理强度选择器可用的档位；不支持推理时返回空列表。 */
+    /** Effort options exposed by the reasoning picker; empty when reasoning is unsupported. */
     val selectableEfforts: List<ReasoningEffort>
         get() {
             if (!supportsReasoning) return emptyList()
@@ -215,7 +235,7 @@ data class ProviderModel(
             }
         }
 
-    /** 将请求的档位就近降级为模型实际支持的档位。 */
+    /** Downgrades a requested effort to the nearest level supported by this model. */
     fun normalizeEffort(requested: ReasoningEffort): ReasoningEffort {
         val selectable = selectableEfforts
         if (selectable.isEmpty()) return ReasoningEffort.DEFAULT
@@ -251,10 +271,12 @@ data class ProviderSetting(
 ) {
     val accountProfile: AccountProfile? get() = AccountProfile.forAuthMode(authMode)
 
-    /** 订阅账号连接绑定官方服务地址与协议，用户配置不能改变其发送目标。 */
+    /** Subscription account connections pin their official endpoint and protocol. */
     val effectiveProtocol: ApiProtocol get() = accountProfile?.protocol ?: protocol
 
     val effectiveBaseUrl: String get() = accountProfile?.baseUrl ?: baseUrl.trim()
+
+    fun displayName(context: Context): String = BuiltinProviders.localizedName(this, context)
 
     val supportsModelProtocolOverride: Boolean
         get() = accountProfile == null &&
@@ -296,7 +318,7 @@ data class ProviderSetting(
     }
 }
 
-/** 订阅账号连接的固定服务端点。 */
+/** Fixed official endpoints for subscription account sign-in connections. */
 enum class AccountProfile(
     val authMode: ProviderAuthMode,
     val baseUrl: String,
@@ -325,7 +347,7 @@ enum class AccountProfile(
     }
 }
 
-/** 当前连接可切换到的账号登录方式；只有 OpenAI 与 xAI 的官方连接提供账号登录。 */
+/** Account sign-in mode supported by this connection; only official OpenAI and xAI connections support it. */
 fun ProviderSetting.availableAccountMode(): ProviderAuthMode? {
     if (authMode.isAccount) return authMode
     if (isBuiltIn) {
@@ -343,7 +365,7 @@ fun ProviderSetting.availableAccountMode(): ProviderAuthMode? {
     }
 }
 
-/** 解析后的请求目标，服务商与模型均已启用。 */
+/** Resolved request target where both provider and model are enabled. */
 data class ProviderModelTarget(
     val provider: ProviderSetting,
     val model: ProviderModel,

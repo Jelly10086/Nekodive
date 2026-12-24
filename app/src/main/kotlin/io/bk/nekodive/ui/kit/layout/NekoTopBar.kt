@@ -10,9 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.ui.kit.theme.LocalAppearanceSettings
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -41,7 +43,7 @@ fun NekoTopBarBackButton(
     ) {
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
-            contentDescription = "返回",
+            contentDescription = stringResource(R.string.wb_common_back),
             modifier = Modifier.size(28.dp),
             tint = MiuixTheme.colorScheme.onSurface,
         )

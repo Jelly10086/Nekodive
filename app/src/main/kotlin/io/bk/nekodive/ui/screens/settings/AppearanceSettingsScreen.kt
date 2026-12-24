@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.bk.nekodive.R
 import io.bk.nekodive.ui.kit.glass.NekoGlassDialogActions
 import io.bk.nekodive.ui.kit.layout.NekoScaffoldPage
 import io.bk.nekodive.ui.kit.theme.AppearanceSettings
@@ -79,29 +81,29 @@ private const val MIN_DENSITY_PERCENT = 80f
 private const val MAX_DENSITY_PERCENT = 110f
 private val DENSITY_KEY_POINTS = listOf(80f, 90f, 100f, 110f)
 
-private val PALETTE_STYLE_LABELS = listOf(
-    "色调点",
-    "中性",
-    "鲜艳",
-    "表现力",
-    "彩虹",
-    "水果沙拉",
-    "单色",
-    "保真",
-    "内容",
-    "CMF",
+private val PALETTE_STYLE_LABEL_RES = listOf(
+    R.string.st_palette_tonal_spot,
+    R.string.st_palette_neutral,
+    R.string.st_palette_vibrant,
+    R.string.st_palette_expressive,
+    R.string.st_palette_rainbow,
+    R.string.st_palette_fruit_salad,
+    R.string.st_palette_monochrome,
+    R.string.st_palette_fidelity,
+    R.string.st_palette_content,
+    R.string.st_palette_cmf,
 )
 
-private val ACCENT_COLOR_LABELS = listOf(
-    "跟随系统",
-    "蓝色",
-    "紫色",
-    "粉色",
-    "红色",
-    "橙色",
-    "黄色",
-    "绿色",
-    "青色",
+private val ACCENT_COLOR_LABEL_RES = listOf(
+    R.string.st_accent_follow_system,
+    R.string.st_accent_blue,
+    R.string.st_accent_purple,
+    R.string.st_accent_pink,
+    R.string.st_accent_red,
+    R.string.st_accent_orange,
+    R.string.st_accent_yellow,
+    R.string.st_accent_green,
+    R.string.st_accent_cyan,
 )
 
 private val DigitsOnlyTransformation = InputTransformation {
@@ -142,16 +144,18 @@ fun AppearanceSettingsScreen(
     val effectiveMonet = appearance.monetEnabled && !isOscurange
     val paletteStyles = NekoPaletteStyle.entries
     val accentColors = NekoAccentColor.entries
+    val paletteStyleLabels = PALETTE_STYLE_LABEL_RES.map { stringResource(it) }
+    val accentColorLabels = ACCENT_COLOR_LABEL_RES.map { stringResource(it) }
 
     NekoScaffoldPage(
-        title = "外观",
+        title = stringResource(R.string.st_item_appearance),
         onBack = onBack,
         overlay = { backdrop ->
             GlassDialog(
                 show = showDensityDialog,
                 backdrop = backdrop,
-                title = "界面缩放",
-                summary = "范围：80% ~ 110%",
+                title = stringResource(R.string.st_appearance_ui_scale),
+                summary = stringResource(R.string.st_appearance_ui_scale_range),
                 onDismissRequest = { showDensityDialog = false },
             ) {
                 GlassTextField(
@@ -169,7 +173,8 @@ fun AppearanceSettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 NekoGlassDialogActions(
-                    confirmText = "确定",
+                    cancelText = stringResource(R.string.st_cancel),
+                    confirmText = stringResource(R.string.st_confirm),
                     onCancel = { showDensityDialog = false },
                     onConfirm = {
                         val value = densityTextState.text.toString().toIntOrNull()?.toFloat()
@@ -196,14 +201,14 @@ fun AppearanceSettingsScreen(
                     (appearance.themeMode == NekoThemeMode.System && systemDark)
 
                 ThemePreviewCard(
-                    title = "浅色",
+                    title = stringResource(R.string.st_appearance_theme_light),
                     colors = rememberPreviewColors(appearance, NekoThemeMode.Light),
                     selected = lightSelected,
                     onClick = { onUpdate { it.copy(themeMode = NekoThemeMode.Light) } },
                     modifier = Modifier.weight(1f),
                 )
                 ThemePreviewCard(
-                    title = "深色",
+                    title = stringResource(R.string.st_appearance_theme_dark),
                     colors = rememberPreviewColors(appearance, NekoThemeMode.Dark),
                     selected = darkSelected,
                     onClick = { onUpdate { it.copy(themeMode = NekoThemeMode.Dark) } },
@@ -236,7 +241,7 @@ fun AppearanceSettingsScreen(
                     .padding(bottom = 12.dp),
             ) {
                 SwitchPreference(
-                    title = "跟随系统",
+                    title = stringResource(R.string.st_appearance_follow_system),
                     checked = appearance.themeMode == NekoThemeMode.System,
                     onCheckedChange = { followSystem ->
                         val next = when {
@@ -248,8 +253,8 @@ fun AppearanceSettingsScreen(
                     },
                 )
                 SwitchPreference(
-                    title = "莫奈取色",
-                    summary = if (isOscurange) "当前主题不支持" else null,
+                    title = stringResource(R.string.st_appearance_monet),
+                    summary = if (isOscurange) stringResource(R.string.st_appearance_monet_unsupported) else null,
                     checked = effectiveMonet,
                     enabled = !isOscurange,
                     onCheckedChange = { enabled ->
@@ -263,8 +268,8 @@ fun AppearanceSettingsScreen(
                 ) {
                     Column {
                         GlassDropdownPreference(
-                            title = "色盘风格",
-                            items = PALETTE_STYLE_LABELS,
+                            title = stringResource(R.string.st_appearance_palette_style),
+                            items = paletteStyleLabels,
                             selectedIndex = appearance.paletteStyle.ordinal,
                             backdrop = null,
                             onSelectedIndexChange = { index ->
@@ -274,8 +279,8 @@ fun AppearanceSettingsScreen(
                             },
                         )
                         GlassDropdownPreference(
-                            title = "强调色",
-                            items = ACCENT_COLOR_LABELS,
+                            title = stringResource(R.string.st_appearance_accent_color),
+                            items = accentColorLabels,
                             selectedIndex = appearance.accentColor.ordinal,
                             backdrop = null,
                             onSelectedIndexChange = { index ->
@@ -285,7 +290,7 @@ fun AppearanceSettingsScreen(
                             },
                         )
                         SwitchPreference(
-                            title = "纯黑深色",
+                            title = stringResource(R.string.st_appearance_pure_black),
                             checked = appearance.pureBlackEnabled,
                             onCheckedChange = { enabled ->
                                 onUpdate { it.copy(pureBlackEnabled = enabled) }
@@ -297,14 +302,14 @@ fun AppearanceSettingsScreen(
         }
 
         item(key = "appearance_interface_card") {
-            SmallTitle(text = "界面")
+            SmallTitle(text = stringResource(R.string.st_appearance_group_interface))
             Card(
                 modifier = Modifier
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
                 SwitchPreference(
-                    title = "渐进模糊",
+                    title = stringResource(R.string.st_appearance_progressive_blur),
                     checked = useProgressiveBlur,
                     enabled = blurSupported,
                     onCheckedChange = { enabled ->
@@ -312,7 +317,7 @@ fun AppearanceSettingsScreen(
                     },
                 )
                 ArrowPreference(
-                    title = "界面缩放",
+                    title = stringResource(R.string.st_appearance_ui_scale),
                     endActions = {
                         Text(
                             text = "${densityPercentDraft.roundToInt()}%",

@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="wb_common_back">返回</string>
+    <string name="wb_common_cancel">取消</string>
+    <string name="wb_common_clear">清空</string>
+    <string name="wb_common_copy">复制</string>
+    <string name="wb_common_send">发送</string>
+    <string name="wb_common_add">添加</string>
+    <string name="wb_common_remove">移除</string>
+    <string name="wb_common_expand">展开</string>
+    <string name="wb_common_collapse">收起</string>
+
+    <!-- Status capsule -->
+    <string name="wb_capsule_input_placeholder">说点什么...</string>
+    <string name="wb_capsule_start">开始</string>
+    <string name="wb_capsule_takeover">接管</string>
+
+    <!-- Conversation sidebar -->
+    <string name="wb_sidebar_collapse">收起侧边栏</string>
+    <string name="wb_sidebar_new_chat">新建会话</string>
+    <string name="wb_sidebar_section_chats">对话</string>
+    <string name="wb_sidebar_section_archived">已归档</string>
+    <string name="wb_sidebar_back_to_chats">返回对话</string>
+    <string name="wb_sidebar_archived_count">已归档 %1$d</string>
+    <string name="wb_sidebar_empty_search_title">无匹配对话</string>
+    <string name="wb_sidebar_empty_archived_title">没有已归档对话</string>
+    <string name="wb_sidebar_empty_title">还没有对话</string>
+    <string name="wb_sidebar_empty_search_hint">可尝试更换关键词</string>
+    <string name="wb_sidebar_empty_archived_hint">归档的对话会显示在此</string>
+    <string name="wb_sidebar_empty_hint">点击上方「新建会话」即可开始</string>
+    <string name="wb_sidebar_search_placeholder">搜索对话</string>
+    <string name="wb_sidebar_settings">设置</string>
+    <string name="wb_sidebar_more_actions">更多操作</string>
+
+    <!-- Workbench top bar & composer -->
+    <string name="wb_title">工作台</string>
+    <string name="wb_topbar_open_sidebar">展开侧边栏</string>
+    <string name="wb_topbar_new_task">新建任务</string>
+    <string name="wb_topbar_overlay_capsule">悬浮胶囊</string>
+    <string name="wb_composer_placeholder">说点什么...</string>
+    <string name="wb_composer_listening">正在聆听...</string>
+    <string name="wb_composer_add_attachment">添加附件</string>
+    <string name="wb_composer_voice_input">语音输入</string>
+    <string name="wb_composer_send_task">发送任务</string>
+    <string name="wb_composer_mcp_servers">MCP 服务</string>
+    <string name="wb_model_unconfigured">未配置模型</string>
+    <string name="wb_thinking_auto">Auto</string>
+    <string name="wb_thinking_adaptive">自适应</string>
+
+    <!-- Attachments & path dialog -->
+    <string name="wb_attach_current_screen">当前屏幕</string>
+    <string name="wb_attach_images">图片</string>
+    <string name="wb_attach_files">文件</string>
+    <string name="wb_attach_folder">文件夹</string>
+    <string name="wb_attach_enter_path">输入路径</string>
+    <string name="wb_attachment_untitled">未命名</string>
+    <string name="wb_attachment_folder_default">文件夹</string>
+    <string name="wb_attachment_tag_image">[图片] %1$s</string>
+    <string name="wb_attachment_tag_image_failed">[图片(读取失败)] %1$s</string>
+    <string name="wb_attachment_tag_file_preview">[文件] %1$s%2$s\n```\n%3$s\n```</string>
+    <string name="wb_attachment_tag_file_uri">[文件] %1$s%2$s URI: %3$s</string>
+    <string name="wb_attachment_tag_folder">[文件夹] %1$s (%2$s)</string>
+    <string name="wb_attachment_tag_path">[路径] %1$s</string>
+    <string name="wb_attachment_truncated">%1$s\n...(内容已截断)</string>
+    <string name="wb_prompt_observe_screen">请先观察当前屏幕元素并执行：%1$s</string>
+    <string name="wb_prompt_analyze_attachments">请分析并处理附带内容。</string>
+    <string name="wb_prompt_attachments_block">%1$s\n\n附件信息：\n%2$s</string>
+
+    <!-- Confirmation mode -->
+    <string name="wb_confirm_mode_ask_short">按需询问</string>
+    <string name="wb_confirm_mode_auto_short">自动执行</string>
+    <string name="wb_confirm_mode_observe_short">仅观察</string>
+    <string name="wb_confirm_mode_ask">按需询问</string>
+    <string name="wb_confirm_mode_ask_summary">敏感操作前确认</string>
+    <string name="wb_confirm_mode_auto">自动执行</string>
+    <string name="wb_confirm_mode_auto_summary">自动执行，高危操作仍需确认</string>
+    <string name="wb_confirm_mode_observe">仅观察</string>
+    <string name="wb_confirm_mode_observe_summary">只读屏幕，不执行操作</string>
+
+    <!-- Display target -->
+    <string name="wb_display_main">主屏幕</string>
+    <string name="wb_display_virtual">虚拟副屏</string>
+    <string name="wb_display_virtual_summary">在独立副屏中执行</string>
+    <string name="wb_display_virtual_requires_root">需要 Root 权限</string>
+    <string name="wb_display_virtual_fallback_toast">需要 Root 权限，仍使用主屏幕</string>
+
+    <!-- Context usage popover & compaction -->
+    <string name="wb_context_title">上下文</string>
+    <string name="wb_context_remaining_percent">剩余 %1$d%%</string>
+    <string name="wb_context_unused">未使用</string>
+    <string name="wb_context_used">已使用</string>
+    <string name="wb_context_remaining">剩余</string>
+    <string name="wb_context_input">输入</string>
+    <string name="wb_context_cache_hit">缓存命中</string>
+    <string name="wb_context_output">输出</string>
+    <string name="wb_context_summary">上下文摘要</string>
+    <string name="wb_context_compacted_times">已压缩 %1$d 次</string>
+    <string name="wb_context_summary_ready">已生成</string>
+    <string name="wb_context_compact">压缩上下文</string>
+    <string name="wb_context_compacting">压缩中…</string>
+    <string name="wb_context_clear">清空上下文</string>
+    <string name="wb_compacting_banner">正在压缩上下文…</string>
+    <string name="wb_compaction_dismiss">关闭提示</string>
+
+    <!-- Model & thinking popover -->
+    <string name="wb_model_fast_mode">快速模式</string>
+    <string name="wb_speed_standard">标准</string>
+    <string name="wb_speed_fast">Fast</string>
+    <string name="wb_speed_ultra_fast">UltraFast</string>
+    <string name="wb_model_reasoning_effort">推理强度</string>
+    <string name="wb_model_none_ready">暂无已配置或已授权的模型</string>
+    <string name="wb_model_sync_remote">同步远端模型</string>
+    <string name="wb_model_syncing_remote">同步远端模型中...</string>
+    <string name="wb_model_manage_providers">管理模型提供商</string>
+    <string name="wb_model_sync_need_provider">请先登录或配置模型提供商</string>
+    <string name="wb_model_sync_failed">同步失败：%1$s</string>
+    <string name="wb_model_sync_check_network">请检查网络</string>
+    <string name="wb_model_sync_added">已同步 %1$d 个模型，新增 %2$d 个</string>
+    <string name="wb_model_sync_partial">已同步 %1$d 个模型（%2$d 个提供商失败）</string>
+    <string name="wb_model_sync_up_to_date">已同步 %1$d 个模型，已是最新</string>
+
+    <!-- Action cards & voice bar -->
+    <string name="wb_confirm_card_title">确认操作</string>
+    <string name="wb_confirm_card_deny">拒绝</string>
+    <string name="wb_confirm_card_allow">允许</string>
+    <string name="wb_takeover_card_title">等待接管</string>
+    <string name="wb_takeover_default_reason">请手动完成当前步骤</string>
+    <string name="wb_takeover_resume">继续执行</string>
+    <string name="wb_voice_cancel">取消录音</string>
+    <string name="wb_voice_transcribing">转写中...</string>
+    <string name="wb_voice_confirm">结束并转写</string>
+
+    <!-- Session status -->
+    <string name="wb_status_running">运行中</string>
+    <string name="wb_status_waiting_takeover">待接管</string>
+    <string name="wb_status_waiting_confirmation">待确认</string>
+    <string name="wb_status_completed">已完成</string>
+    <string name="wb_status_failed">失败</string>
+    <string name="wb_status_cancelled">已取消</string>
+
+    <!-- Logs screen -->
+    <string name="wb_logs_title">日志</string>
+    <string name="wb_logs_tab_tasks">任务记录</string>
+    <string name="wb_logs_tab_runtime">运行日志</string>
+    <string name="wb_logs_search">搜索</string>
+    <string name="wb_logs_search_placeholder">搜索日志</string>
+    <string name="wb_logs_filter">筛选</string>
+    <string name="wb_logs_more">更多</string>
+    <string name="wb_logs_filter_level">级别</string>
+    <string name="wb_logs_filter_all">全部</string>
+    <string name="wb_logs_filter_tag">标签</string>
+    <string name="wb_logs_filter_all_tags">全部标签</string>
+    <string name="wb_logs_filter_status">状态</string>
+    <string name="wb_logs_action_export_zip">导出压缩包</string>
+    <string name="wb_logs_action_share">分享日志</string>
+    <string name="wb_logs_action_copy_view">复制当前视图</string>
+    <string name="wb_logs_clear_tasks_title">清空任务记录</string>
+    <string name="wb_logs_clear_runtime_title">清空运行日志</string>
+    <string name="wb_logs_clear_tasks_summary">确定清空全部任务记录吗？</string>
+    <string name="wb_logs_clear_runtime_summary">确定清空全部运行日志吗？</string>
+    <string name="wb_logs_export_success">导出成功</string>
+    <string name="wb_logs_export_failed">导出失败</string>
+    <string name="wb_logs_copied">已复制到剪贴板</string>
+    <string name="wb_logs_share_preparing">正在准备分享</string>
+    <string name="wb_logs_share_failed">分享失败</string>
+    <string name="wb_logs_empty_tasks_title">暂无任务记录</string>
+    <string name="wb_logs_empty_tasks_match_title">无匹配记录</string>
+    <string name="wb_logs_empty_tasks_subtitle">分配任务后将记录在此</string>
+    <string name="wb_logs_empty_match_subtitle">可尝试清除搜索或筛选条件</string>
+    <string name="wb_logs_empty_runtime_title">暂无运行日志</string>
+    <string name="wb_logs_empty_runtime_match_title">无匹配日志</string>
+    <string name="wb_logs_empty_runtime_subtitle">执行过程与诊断信息将记录在此</string>
+    <string name="wb_logs_step_single">1 步</string>
+    <string name="wb_logs_step_plural">%1$d 步</string>
+    <string name="wb_logs_rerun">重新执行</string>
+    <string name="wb_logs_detail_title">日志详情</string>
+    <string name="wb_logs_detail_time">时间</string>
+    <string name="wb_logs_detail_process">进程</string>
+</resources>

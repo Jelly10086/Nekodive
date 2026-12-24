@@ -4,8 +4,10 @@
 package io.bk.nekodive.model.skydive
 
 import io.bk.nekodive.BuildConfig
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.ApiProtocol
 import io.bk.nekodive.data.provider.ProviderSetting
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.provider.ProviderRequestException
 import io.bk.nekodive.model.provider.ProviderTransport
 import io.bk.nekodive.model.provider.asObject
@@ -141,18 +143,55 @@ object SkydiveApi {
                     val root = response.readJsonObject()
                     val sessionId = (root["session"].asObject()?.get("id") as? JsonPrimitive)?.contentOrNull
                         ?.takeIf(String::isNotBlank)
-                        ?: throw ProviderRequestException("Skydive 握手响应缺少 session.id", 201)
+                        ?: throw ProviderRequestException(
+                            AppLocaleManager.stringOrFallback(
+                                R.string.rt_skydive_missing_session_id,
+                                "Skydive handshake response is missing session.id",
+                            ),
+                            201,
+                        )
                     val answerSdp = (root["transport"].asObject()?.get("sdp") as? JsonPrimitive)?.contentOrNull
                         ?.takeIf(String::isNotBlank)
-                        ?: throw ProviderRequestException("Skydive 握手响应缺少 transport.sdp", 201)
+                        ?: throw ProviderRequestException(
+                            AppLocaleManager.stringOrFallback(
+                                R.string.rt_skydive_missing_sdp,
+                                "Skydive handshake response is missing transport.sdp",
+                            ),
+                            201,
+                        )
                     SkydiveHandshakeResponse(sessionId = sessionId, answerSdp = answerSdp)
                 }
-                401 -> throw ProviderRequestException("ChatGPT 登录已失效，请重新登录 OpenAI 账号", 401)
-                403 -> throw ProviderRequestException("当前账号无权创建 Skydive 实时会话（HTTP 403）", 403)
+                401 -> throw ProviderRequestException(
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_skydive_auth_expired,
+                        "ChatGPT sign-in expired. Please sign in to your OpenAI account again.",
+                    ),
+                    401,
+                )
+                403 -> throw ProviderRequestException(
+                    AppLocaleManager.stringOrFallback(
+                        R.string.rt_skydive_forbidden,
+                        "Current account does not have access to Skydive live sessions (HTTP 403)",
+                    ),
+                    403,
+                )
                 else -> {
                     val snippet = runCatching { response.peekBody(512).string() }.getOrDefault("").trim()
-                    val suffix = if (snippet.isNotEmpty()) "：$snippet" else ""
-                    throw ProviderRequestException("Skydive 握手失败（HTTP ${response.code}）$suffix", response.code)
+                    val msg = if (snippet.isNotEmpty()) {
+                        AppLocaleManager.stringOrFallback(
+                            R.string.rt_skydive_handshake_failed_detail,
+                            "Skydive handshake failed (HTTP %1\$d): %2\$s",
+                            response.code,
+                            snippet,
+                        )
+                    } else {
+                        AppLocaleManager.stringOrFallback(
+                            R.string.rt_skydive_handshake_failed,
+                            "Skydive handshake failed (HTTP %1\$d)",
+                            response.code,
+                        )
+                    }
+                    throw ProviderRequestException(msg, response.code)
                 }
             }
         }

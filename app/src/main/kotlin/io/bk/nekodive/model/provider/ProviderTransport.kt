@@ -3,11 +3,13 @@
 
 package io.bk.nekodive.model.provider
 
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.AccountProfile
 import io.bk.nekodive.data.provider.ApiProtocol
 import io.bk.nekodive.data.provider.HttpHeaderEntry
 import io.bk.nekodive.data.provider.ProviderAuthMode
 import io.bk.nekodive.data.provider.ProviderSetting
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.auth.OAuthEndpoints
 import io.bk.nekodive.model.auth.ProviderAuthException
 import io.bk.nekodive.model.auth.ProviderCredentials
@@ -61,10 +63,11 @@ fun defaultProviderHttpClient(): OkHttpClient = OkHttpClient.Builder()
     .build()
 
 /**
- * 负责为请求附加认证与服务商专属请求头并执行调用。
+ * Attaches authentication and provider-specific headers and executes HTTP requests.
  *
- * 账号连接只允许访问绑定的官方地址；令牌被拒绝（401）时刷新一次后重试，
- * 重试只发生在读取响应体之前，不会重放已开始的模型流。
+ * Account connections may only target their bound official endpoints; when a token is rejected
+ * with 401, it is refreshed once and retried before reading the response body so an active
+ * model stream is never replayed.
  */
 class ProviderTransport(
     private val http: OkHttpClient,
@@ -107,7 +110,15 @@ class ProviderTransport(
                 .build()
             val outcome: CallOutcome<T> = callWithCancellation(client, authorized) { response ->
                 if (profile != null && response.code == 401) {
-                    if (attempt > 0) throw ProviderRequestException("账号登录已失效，请重新登录服务商账号", 401)
+                    if (attempt > 0) {
+                        throw ProviderRequestException(
+                            AppLocaleManager.stringOrFallback(
+                                R.string.rt_provider_session_expired,
+                                "Account sign-in expired. Please sign in to the provider account again.",
+                            ),
+                            401,
+                        )
+                    }
                     CallOutcome.Retry(authorized.header("Authorization")?.removePrefix("Bearer "))
                 } else {
                     CallOutcome.Done(consume(response))
@@ -118,7 +129,13 @@ class ProviderTransport(
                 is CallOutcome.Retry -> rejected = outcome.rejectedToken
             }
         }
-        throw ProviderRequestException("账号登录已失效，请重新登录服务商账号", 401)
+        throw ProviderRequestException(
+            AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_session_expired,
+                "Account sign-in expired. Please sign in to the provider account again.",
+            ),
+            401,
+        )
     }
 
     private sealed interface CallOutcome<out T> {
@@ -144,7 +161,11 @@ class ProviderTransport(
         } catch (error: IOException) {
             coroutineContext.ensureActive()
             throw if (error is ProviderRequestException) error else ProviderRequestException(
-                "网络请求失败：${error.message ?: error.javaClass.simpleName}",
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_provider_network_failed,
+                    "Network request failed: %1\$s",
+                    error.message ?: error.javaClass.simpleName,
+                ),
             )
         } finally {
             watcher.cancel()
@@ -171,7 +192,10 @@ class ProviderTransport(
         val customHeaders = provider.customHeaders + modelHeaders
         if (profile != null) {
             require(customHeaders.none { CustomHeaders.isAccountManaged(it.name) }) {
-                "账号连接的认证与路由请求头由 Nekodive 管理，不能自定义覆盖"
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_provider_account_headers_managed,
+                    "Authentication and routing headers for account connections are managed by Nekodive and cannot be overridden",
+                )
             }
         }
         CustomHeaders.mergeInto(builder, customHeaders)
@@ -181,7 +205,13 @@ class ProviderTransport(
                 val token = try {
                     credentials.accessToken(provider, rejectedToken)
                 } catch (error: ProviderAuthException) {
-                    throw ProviderRequestException(error.message ?: "账号凭据不可用", 401)
+                    throw ProviderRequestException(
+                        error.message ?: AppLocaleManager.stringOrFallback(
+                            R.string.rt_provider_account_cred_unavailable,
+                            "Account credentials unavailable",
+                        ),
+                        401,
+                    )
                 }
                 builder.set("Authorization", "Bearer ${token.accessToken}")
                 if (profile == AccountProfile.OPENAI_CODEX) {
@@ -233,13 +263,20 @@ class ProviderTransport(
                 add(io.bk.nekodive.agent.SpeechTranscriber.CHATGPT_TRANSCRIBE_URL)
             }
         }
-        if (url !in allowed) throw ProviderRequestException("账号凭据只能用于对应服务商的官方模型接口")
+        if (url !in allowed) {
+            throw ProviderRequestException(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_provider_account_official_only,
+                    "Account credentials can only be used with the provider's official model endpoints",
+                ),
+            )
+        }
     }
 
     private companion object {
         const val USER_AGENT = "Nekodive"
 
-        /** 订阅代理据此校验协议兼容版本。 */
+        /** Subscription proxy checks protocol compatibility against this version. */
         const val GROK_PROTOCOL_VERSION = "1.0.77"
 
         val sessionId: String = UUID.randomUUID().toString()
@@ -278,7 +315,7 @@ internal object CustomHeaders {
             try {
                 builder.set(name, header.value.trim())
             } catch (_: IllegalArgumentException) {
-                // 非法请求头在保存前已校验，这里跳过以免中断请求。
+                // Invalid headers are validated before saving; skip here to avoid aborting the request.
             }
         }
     }
@@ -287,19 +324,36 @@ internal object CustomHeaders {
         headers.forEach { header ->
             val name = header.name.trim()
             if (name.isEmpty()) {
-                if (header.value.isNotBlank()) return "请求头名称不能为空"
+                if (header.value.isNotBlank()) {
+                    return AppLocaleManager.stringOrFallback(
+                        R.string.rt_provider_header_name_empty,
+                        "Header name cannot be empty",
+                    )
+                }
                 return@forEach
             }
-            if (isForbidden(name)) return "不允许自定义请求头 $name"
+            if (isForbidden(name)) {
+                return AppLocaleManager.stringOrFallback(
+                    R.string.rt_provider_header_forbidden,
+                    "Custom header %1\$s is not allowed",
+                    name,
+                )
+            }
             val valid = runCatching { Headers.Builder().set(name, header.value.trim()) }.isSuccess
-            if (!valid) return "请求头 $name 包含非法字符"
+            if (!valid) {
+                return AppLocaleManager.stringOrFallback(
+                    R.string.rt_provider_header_invalid_chars,
+                    "Header %1\$s contains invalid characters",
+                    name,
+                )
+            }
         }
         return null
     }
 }
 
 internal object CustomBody {
-    /** 这些字段决定请求结构，覆写会破坏协议，不允许通过自定义请求体修改。 */
+    /** Structural request fields that cannot be overridden via custom JSON body. */
     private val PROTECTED_KEYS = setOf("model", "stream", "messages", "input", "contents", "tools")
 
     sealed interface ParseResult {
@@ -310,17 +364,35 @@ internal object CustomBody {
     fun parse(text: String): ParseResult {
         if (text.isBlank()) return ParseResult.Valid(JsonObject(emptyMap()))
         val element = runCatching { ProviderJson.parseToJsonElement(text) }.getOrElse {
-            return ParseResult.Invalid("自定义请求体不是有效的 JSON")
+            return ParseResult.Invalid(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_provider_body_invalid_json,
+                    "Custom request body is not valid JSON",
+                ),
+            )
         }
-        val obj = element as? JsonObject ?: return ParseResult.Invalid("自定义请求体必须是 JSON 对象")
-        PROTECTED_KEYS.firstOrNull { it in obj }?.let { return ParseResult.Invalid("自定义请求体不能覆盖 $it 字段") }
+        val obj = element as? JsonObject ?: return ParseResult.Invalid(
+            AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_body_must_be_object,
+                "Custom request body must be a JSON object",
+            ),
+        )
+        PROTECTED_KEYS.firstOrNull { it in obj }?.let {
+            return ParseResult.Invalid(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_provider_body_protected_key,
+                    "Custom request body cannot override the %1\$s field",
+                    it,
+                ),
+            )
+        }
         return ParseResult.Valid(obj)
     }
 
     fun format(body: JsonObject): String =
         if (body.isEmpty()) "" else PrettyJson.encodeToString(JsonObject.serializer(), body)
 
-    /** 递归合并对象字段，后者覆盖前者。 */
+    /** Recursively merges JSON objects; later overrides win. */
     fun merge(base: JsonObject, vararg overrides: JsonObject): JsonObject =
         overrides.fold(base) { acc, override -> deepMerge(acc, override) }
 
@@ -338,7 +410,7 @@ internal object CustomBody {
     private val PrettyJson = Json { prettyPrint = true }
 }
 
-/** 逐行解析 SSE 事件，`[DONE]` 与心跳注释会被忽略。 */
+/** Parses SSE events line by line, ignoring `[DONE]` and heartbeat comments. */
 internal suspend fun Response.readServerSentEvents(onEvent: (eventType: String?, data: String) -> Unit) {
     if (!isSuccessful) throw providerFailure(this)
     val source = body.source()
@@ -397,9 +469,23 @@ internal suspend fun Response.readServerSentEvents(onEvent: (eventType: String?,
 internal fun Response.readJsonObject(maxBytes: Long = 8L * 1024 * 1024): JsonObject {
     if (!isSuccessful) throw providerFailure(this)
     val bytes = peekBody(maxBytes + 1).bytes()
-    if (bytes.size > maxBytes) throw ProviderRequestException("服务商响应超过大小限制")
+    if (bytes.size > maxBytes) {
+        throw ProviderRequestException(
+            AppLocaleManager.stringOrFallback(
+                R.string.rt_provider_response_too_large,
+                "Provider response exceeded the size limit",
+            ),
+        )
+    }
     return runCatching { ProviderJson.parseToJsonElement(bytes.toString(Charsets.UTF_8)).jsonObject }
-        .getOrElse { throw ProviderRequestException("服务商返回的不是有效的 JSON") }
+        .getOrElse {
+            throw ProviderRequestException(
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_provider_response_invalid_json,
+                    "Provider did not return valid JSON",
+                ),
+            )
+        }
 }
 
 internal fun providerFailure(response: Response): ProviderRequestException {
@@ -414,17 +500,30 @@ internal fun providerFailure(response: Response): ProviderRequestException {
         } ?: (root?.get("message") as? JsonPrimitive)?.contentOrNull
     }.getOrNull() ?: raw.take(300).ifBlank { null }
     val prefix = when (response.code) {
-        401 -> "认证失败"
-        403 -> "无权访问"
-        404 -> "接口或模型不存在"
-        429 -> "请求过于频繁或额度不足"
-        in 500..599 -> "服务商暂时不可用"
-        else -> "请求失败"
+        401 -> AppLocaleManager.stringOrFallback(R.string.rt_provider_http_401, "Authentication failed")
+        403 -> AppLocaleManager.stringOrFallback(R.string.rt_provider_http_403, "Access denied")
+        404 -> AppLocaleManager.stringOrFallback(R.string.rt_provider_http_404, "Endpoint or model not found")
+        429 -> AppLocaleManager.stringOrFallback(R.string.rt_provider_http_429, "Rate limited or insufficient quota")
+        in 500..599 -> AppLocaleManager.stringOrFallback(R.string.rt_provider_http_5xx, "Provider temporarily unavailable")
+        else -> AppLocaleManager.stringOrFallback(R.string.rt_provider_http_other, "Request failed")
     }
-    return ProviderRequestException(
-        "$prefix（HTTP ${response.code}）${detail?.let { "：$it" }.orEmpty()}",
-        response.code,
-    )
+    val message = if (detail != null) {
+        AppLocaleManager.stringOrFallback(
+            R.string.rt_provider_http_error_detail,
+            "%1\$s (HTTP %2\$d): %3\$s",
+            prefix,
+            response.code,
+            detail,
+        )
+    } else {
+        AppLocaleManager.stringOrFallback(
+            R.string.rt_provider_http_error,
+            "%1\$s (HTTP %2\$d)",
+            prefix,
+            response.code,
+        )
+    }
+    return ProviderRequestException(message, response.code)
 }
 
 internal fun JsonElement?.asObject(): JsonObject? = this as? JsonObject

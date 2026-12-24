@@ -29,6 +29,7 @@ import io.bk.nekodive.data.LogLevel
 import io.bk.nekodive.data.TaskLogRepository
 import io.bk.nekodive.data.provider.ProviderSetting
 import io.bk.nekodive.engine.EngineImageCodec
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.provider.ProviderRequestException
 import io.bk.nekodive.overlay.OverlayStateBus
 import io.bk.nekodive.ui.kit.components.AgentCapsuleState
@@ -100,7 +101,7 @@ object SkydiveSessionBus {
 
     fun stop(context: Context) {
         pendingRequest = null
-        activeService?.shutdown("用户已停止")
+        activeService?.shutdown(AppLocaleManager.string(context, R.string.rt_skydive_stopped_by_user))
         runCatching {
             val intent = Intent(context.applicationContext, SkydiveSessionService::class.java).apply {
                 action = SkydiveSessionService.ACTION_STOP
@@ -161,7 +162,7 @@ class SkydiveSessionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            shutdown("用户已停止")
+            shutdown(AppLocaleManager.string(this, R.string.rt_skydive_stopped_by_user))
             return START_NOT_STICKY
         }
         val req = SkydiveSessionBus.consumePendingRequest()
@@ -227,10 +228,10 @@ class SkydiveSessionService : Service() {
         val taskLog = app.taskLogRepository
         sessionJob = scope.launch {
             try {
-                emitPhase("启动屏幕推流")
+                emitPhase(AppLocaleManager.string(this@SkydiveSessionService, R.string.rt_skydive_phase_starting_stream))
                 val projectionManager = getSystemService(MediaProjectionManager::class.java)
                 val projection = projectionManager.getMediaProjection(req.resultCode, req.data)
-                    ?: error("无法获取屏幕共享实例")
+                    ?: error(AppLocaleManager.string(this@SkydiveSessionService, R.string.rt_skydive_projection_failed))
 
                 val egl = EglBase.create()
                 eglBase = egl
@@ -242,7 +243,9 @@ class SkydiveSessionService : Service() {
                     mediaProjection = projection,
                     initialGeometry = geometry,
                     targetFps = SkydiveRtcClient.TARGET_FPS,
-                    onProjectionStopped = { shutdown("屏幕共享已结束") },
+                    onProjectionStopped = {
+                        shutdown(AppLocaleManager.string(this@SkydiveSessionService, R.string.rt_skydive_projection_ended))
+                    },
                 )
                 capturer = screenCapturer
 
@@ -260,7 +263,12 @@ class SkydiveSessionService : Service() {
                         when (state) {
                             PeerConnection.PeerConnectionState.FAILED,
                             PeerConnection.PeerConnectionState.CLOSED,
-                            -> shutdown("WebRTC 连接已断开")
+                            -> shutdown(
+                                AppLocaleManager.string(
+                                    this@SkydiveSessionService,
+                                    R.string.rt_skydive_webrtc_disconnected,
+                                ),
+                            )
                             else -> Unit
                         }
                     },
@@ -270,7 +278,7 @@ class SkydiveSessionService : Service() {
                 )
                 rtcClient = client
 
-                emitPhase("建立实时会话")
+                emitPhase(AppLocaleManager.string(this@SkydiveSessionService, R.string.rt_skydive_phase_connecting))
                 val offerStartMs = SystemClock.elapsedRealtime()
                 val offerSdp = client.prepareOffer(screenCapturer)
                 val offerMs = SystemClock.elapsedRealtime() - offerStartMs
@@ -313,12 +321,18 @@ class SkydiveSessionService : Service() {
             } catch (_: CancellationException) {
                 // Normal shutdown
             } catch (error: ProviderRequestException) {
-                val msg = error.message ?: "Skydive 会话创建失败"
+                val msg = error.message ?: AppLocaleManager.string(
+                    this@SkydiveSessionService,
+                    R.string.rt_skydive_create_failed,
+                )
                 taskLog.log(LogLevel.Error, TAG, msg)
                 SkydiveSessionBus.onEvent?.invoke(SkydiveEvent.Error(msg))
                 shutdown(msg)
             } catch (error: Throwable) {
-                val msg = error.message ?: "Skydive 实时连接失败"
+                val msg = error.message ?: AppLocaleManager.string(
+                    this@SkydiveSessionService,
+                    R.string.rt_skydive_connect_failed,
+                )
                 taskLog.log(LogLevel.Error, TAG, msg)
                 SkydiveSessionBus.onEvent?.invoke(SkydiveEvent.Error(msg))
                 shutdown(msg)
@@ -335,7 +349,7 @@ class SkydiveSessionService : Service() {
         when (event) {
             is SkydiveServerEvent.SessionCreated -> {
                 isSessionConnected = true
-                emitPhase("实时控制中")
+                emitPhase(AppLocaleManager.string(this, R.string.rt_status_live_control))
                 if (!initialPromptSent) {
                     val prompt = initialPrompt
                     if (!prompt.isNullOrBlank()) {
@@ -401,7 +415,12 @@ class SkydiveSessionService : Service() {
                         val code = outcome.exceptionOrNull()?.message ?: "execution_failed"
                         results.add(SkydiveCommandResult(update.commandId, false, ts, code))
                         postEvents.add(
-                            SkydiveEvent.ActionExecuted(update.commandId, "失败: $code", false, code),
+                            SkydiveEvent.ActionExecuted(
+                                update.commandId,
+                                AppLocaleManager.string(this, R.string.rt_skydive_action_failed, code),
+                                false,
+                                code,
+                            ),
                         )
                     }
                 }
@@ -416,7 +435,7 @@ class SkydiveSessionService : Service() {
                     }
                 }
                 if (closeAfterBatch) {
-                    shutdown("会话已结束")
+                    shutdown(AppLocaleManager.string(this, R.string.rt_skydive_session_ended))
                 }
             }
 
@@ -425,11 +444,13 @@ class SkydiveSessionService : Service() {
             }
 
             is SkydiveServerEvent.Error -> {
-                val msg = listOfNotNull(event.code, event.message).joinToString("：").ifBlank { "Skydive 服务错误" }
+                val msg = listOfNotNull(event.code, event.message).joinToString(": ").ifBlank {
+                    AppLocaleManager.string(this, R.string.rt_skydive_server_error)
+                }
                 taskLog.log(LogLevel.Error, TAG, "Server error: $msg")
                 SkydiveSessionBus.onEvent?.invoke(SkydiveEvent.Error(msg))
                 if (event.code == "rate_limit_exceeded") {
-                    shutdown("额度超限")
+                    shutdown(AppLocaleManager.string(this, R.string.rt_skydive_rate_limit))
                 }
             }
 
@@ -441,7 +462,7 @@ class SkydiveSessionService : Service() {
                 taskLog.log(LogLevel.Info, TAG, "Safety check finished")
             }
 
-            SkydiveServerEvent.Closed -> shutdown("服务端已关闭会话")
+            SkydiveServerEvent.Closed -> shutdown(AppLocaleManager.string(this, R.string.rt_skydive_server_closed))
             is SkydiveServerEvent.InputAccepted -> Unit
             is SkydiveServerEvent.Other -> {
                 if (event.type.isNotBlank() && loggedOtherEventTypes.add(event.type)) {
@@ -510,11 +531,11 @@ class SkydiveSessionService : Service() {
         )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_neocat_brand)
-            .setContentTitle("Nekodive 实时控制")
-            .setContentText("正在共享屏幕并运行 Skydive 会话")
+            .setContentTitle(AppLocaleManager.string(this, R.string.rt_skydive_notif_title))
+            .setContentText(AppLocaleManager.string(this, R.string.rt_skydive_notif_text))
             .setOngoing(true)
             .setContentIntent(openPending)
-            .addAction(0, "停止", stopPending)
+            .addAction(0, AppLocaleManager.string(this, R.string.rt_skydive_notif_stop), stopPending)
             .build()
         val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
@@ -532,7 +553,7 @@ class SkydiveSessionService : Service() {
         val mgr = getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Skydive 实时会话",
+            AppLocaleManager.string(this, R.string.rt_skydive_notif_channel),
             NotificationManager.IMPORTANCE_LOW,
         )
         mgr.createNotificationChannel(channel)

@@ -3,8 +3,10 @@
 
 package io.bk.nekodive.agent
 
+import io.bk.nekodive.R
 import io.bk.nekodive.data.ConfirmationMode
 import io.bk.nekodive.engine.ScreenObservation
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.AgentAction
 
 enum class SafetyTier {
@@ -56,7 +58,10 @@ class SafetyPolicyEngine {
         confirmationMode: ConfirmationMode,
     ): SafetyDecision {
         if (action is AgentAction.Finish || action is AgentAction.Wait) {
-            return SafetyDecision(SafetyTier.AllowDirect, "Non-mutating step")
+            return SafetyDecision(
+                SafetyTier.AllowDirect,
+                AppLocaleManager.stringOrFallback(R.string.rt_safety_non_mutating, "Non-mutating step"),
+            )
         }
         if (action is AgentAction.RequestTakeover) {
             return SafetyDecision(SafetyTier.HandOffRequired, action.reason)
@@ -64,7 +69,10 @@ class SafetyPolicyEngine {
         if (confirmationMode == ConfirmationMode.ObserveOnly) {
             return SafetyDecision(
                 SafetyTier.HandOffRequired,
-                "Observe-only mode blocks automated input",
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_safety_observe_only,
+                    "Observe-only mode blocks automated input",
+                ),
             )
         }
 
@@ -82,21 +90,33 @@ class SafetyPolicyEngine {
         if (sensitiveReason != null && matchesAny(sensitiveReason.lowercase(), HANDOFF_KEYWORDS)) {
             return SafetyDecision(
                 SafetyTier.HandOffRequired,
-                "Sensitive screen requires manual takeover: $sensitiveReason",
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_safety_sensitive_screen,
+                    "Sensitive screen requires manual takeover: %1\$s",
+                    sensitiveReason,
+                ),
             )
         }
         if (SENSITIVE_PACKAGE_TOKENS.any { topPkg.contains(it) } ||
             (action is AgentAction.LaunchApp && SENSITIVE_PACKAGE_TOKENS.any { action.packageName.lowercase().contains(it) })
         ) {
+            val targetPkg = observation?.topPackage ?: (action as? AgentAction.LaunchApp)?.packageName.orEmpty()
             return SafetyDecision(
                 SafetyTier.HandOffRequired,
-                "Sensitive application requires manual takeover (${observation?.topPackage ?: (action as? AgentAction.LaunchApp)?.packageName})",
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_safety_sensitive_app,
+                    "Sensitive app requires manual takeover (%1\$s)",
+                    targetPkg,
+                ),
             )
         }
         if (matchesAny(combinedText, HANDOFF_KEYWORDS)) {
             return SafetyDecision(
                 SafetyTier.HandOffRequired,
-                "Action involves authentication, payment, or verification",
+                AppLocaleManager.stringOrFallback(
+                    R.string.rt_safety_auth_or_payment,
+                    "Action involves authentication, payment, or verification",
+                ),
             )
         }
 
@@ -106,19 +126,31 @@ class SafetyPolicyEngine {
         ) {
             return SafetyDecision(
                 SafetyTier.AlwaysConfirm,
-                sensitiveReason ?: "High-impact action requires explicit confirmation",
+                sensitiveReason ?: AppLocaleManager.stringOrFallback(
+                    R.string.rt_safety_high_impact,
+                    "High-impact action requires explicit confirmation",
+                ),
             )
         }
 
         return when (action) {
             is AgentAction.TypeText,
             is AgentAction.LaunchApp,
-            -> SafetyDecision(SafetyTier.PreApprovalAllowed, "Standard input or app launch")
+            -> SafetyDecision(
+                SafetyTier.PreApprovalAllowed,
+                AppLocaleManager.stringOrFallback(R.string.rt_safety_standard_input, "Standard input or app launch"),
+            )
             is AgentAction.PressKey -> {
                 if (action.key.equals("ENTER", ignoreCase = true)) {
-                    SafetyDecision(SafetyTier.PreApprovalAllowed, "Submitting input with ENTER")
+                    SafetyDecision(
+                        SafetyTier.PreApprovalAllowed,
+                        AppLocaleManager.stringOrFallback(R.string.rt_safety_submit_enter, "Submitting input with ENTER"),
+                    )
                 } else {
-                    SafetyDecision(SafetyTier.AllowDirect, "Navigation key")
+                    SafetyDecision(
+                        SafetyTier.AllowDirect,
+                        AppLocaleManager.stringOrFallback(R.string.rt_safety_nav_key, "Navigation key"),
+                    )
                 }
             }
             is AgentAction.Tap,
@@ -126,11 +158,17 @@ class SafetyPolicyEngine {
             is AgentAction.LongPress,
             is AgentAction.Scroll,
             is AgentAction.Swipe,
-            -> SafetyDecision(SafetyTier.AllowDirect, "Standard navigation gesture")
+            -> SafetyDecision(
+                SafetyTier.AllowDirect,
+                AppLocaleManager.stringOrFallback(R.string.rt_safety_nav_gesture, "Standard navigation gesture"),
+            )
             is AgentAction.Wait,
             is AgentAction.RequestTakeover,
             is AgentAction.Finish,
-            -> SafetyDecision(SafetyTier.AllowDirect, "Non-mutating step")
+            -> SafetyDecision(
+                SafetyTier.AllowDirect,
+                AppLocaleManager.stringOrFallback(R.string.rt_safety_non_mutating, "Non-mutating step"),
+            )
         }
     }
 

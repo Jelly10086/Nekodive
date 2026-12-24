@@ -3,9 +3,11 @@
 
 package io.bk.nekodive.model
 
+import io.bk.nekodive.R
 import io.bk.nekodive.data.provider.ProviderModelTarget
 import io.bk.nekodive.data.provider.ReasoningEffort
 import io.bk.nekodive.engine.ScreenObservation
+import io.bk.nekodive.i18n.AppLocaleManager
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.Serializable
@@ -129,7 +131,7 @@ data class ModelTurnRequest(
     val includeTools: Boolean = true,
     val includeProviderSystemPrompt: Boolean = true,
 ) {
-    /** 模型声明的输出上限优先，未知时使用默认值。 */
+    /** Prefer the model's declared output limit; fall back to the default when unknown. */
     val effectiveMaxOutputTokens: Int
         get() = target.model.effectiveMaxOutputTokens?.coerceAtMost(maxOutputTokens) ?: maxOutputTokens
 
@@ -381,7 +383,10 @@ internal object AgentActionParser {
             "request_takeover" -> {
                 val reason = args["reason"]?.jsonPrimitive?.contentOrNull
                     ?.takeIf { it.isNotBlank() }
-                    ?: "User takeover required"
+                    ?: AppLocaleManager.stringOrFallback(
+                        R.string.rt_safety_takeover_default,
+                        "User takeover required",
+                    )
                 AgentAction.RequestTakeover(reason = reason)
             }
             "finish" -> {

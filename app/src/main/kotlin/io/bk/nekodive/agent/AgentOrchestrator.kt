@@ -4,6 +4,8 @@
 package io.bk.nekodive.agent
 
 import android.content.Context
+import androidx.annotation.StringRes
+import io.bk.nekodive.R
 import io.bk.nekodive.data.ConfirmationMode
 import io.bk.nekodive.data.ConversationRepository
 import io.bk.nekodive.data.LogLevel
@@ -14,6 +16,7 @@ import io.bk.nekodive.data.TaskSessionStatus
 import io.bk.nekodive.data.TaskStepLog
 import io.bk.nekodive.engine.ExecutionRouter
 import io.bk.nekodive.engine.ScreenObservation
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.AgentAction
 import io.bk.nekodive.model.AttachedImage
 import io.bk.nekodive.model.ConversationMessage
@@ -40,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -53,7 +57,7 @@ data class PendingActionConfirmation(
 
 data class AgentRuntimeState(
     val capsuleState: AgentCapsuleState = AgentCapsuleState.Idle,
-    val statusLabel: String = "等待中",
+    val statusLabel: String = "",
     val contextUsage: TokenUsage = TokenUsage(),
     val activeConversationId: String? = null,
     val activeSession: TaskSessionLog? = null,
@@ -101,7 +105,7 @@ class AgentOrchestrator(
     @Volatile
     private var contextExplicitlyCleared = false
 
-    private val _state = MutableStateFlow(AgentRuntimeState())
+    private val _state = MutableStateFlow(AgentRuntimeState(statusLabel = rt(R.string.rt_status_idle)))
     val state: StateFlow<AgentRuntimeState> = _state.asStateFlow()
 
     @Volatile
@@ -121,6 +125,22 @@ class AgentOrchestrator(
             OverlayStateBus.showPointer(x = x, y = y, clickPulse = isClick)
         }
         SkydiveSessionBus.onEvent = ::handleSkydiveEvent
+        scope.launch {
+            AppLocaleManager.languageFlow.drop(1).collect {
+                val idle = rt(R.string.rt_status_idle)
+                _state.update { current ->
+                    if (!current.isRunning && !current.isCompacting && current.capsuleState == AgentCapsuleState.Idle) {
+                        current.copy(statusLabel = idle)
+                    } else {
+                        current
+                    }
+                }
+                val overlay = OverlayStateBus.state.value
+                if (overlay.capsuleState == AgentCapsuleState.Idle) {
+                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idle, visible = overlay.capsuleVisible)
+                }
+            }
+        }
     }
 
     fun startTask(
@@ -147,15 +167,15 @@ class AgentOrchestrator(
         val settings = settingsRepository.settings.value
         val target = settings.selectedTarget()
         if (target == null) {
-            publishError("未选择可用模型，请在模型提供商中启用")
+            publishError(rt(R.string.rt_err_no_model_selected))
             return
         }
         val provider = target.provider
         if (!modelClient.credentials.hasCredential(provider)) {
             val hint = if (provider.authMode.isAccount) {
-                "请先登录 ${provider.name}"
+                rt(R.string.rt_err_provider_sign_in_required, provider.name)
             } else {
-                "请先配置 ${provider.name} 的 API Key"
+                rt(R.string.rt_err_provider_api_key_required, provider.name)
             }
             publishError(hint)
             return
@@ -165,7 +185,7 @@ class AgentOrchestrator(
             startSkydiveTask(
                 settings = settings,
                 target = target,
-                prompt = trimmedPrompt.ifEmpty { "请查看当前屏幕并协助处理。" },
+                prompt = trimmedPrompt.ifEmpty { rt(R.string.rt_prompt_default_screen_assist) },
             )
             return
         }
@@ -186,7 +206,8 @@ class AgentOrchestrator(
             val alreadySummarized = priorHistorySnapshot.lastOrNull()?.let {
                 it.role == "assistant" && (
                     (!priorSession.finalReply.isNullOrBlank() && it.text.contains(priorSession.finalReply.take(40))) ||
-                        it.text.contains("已执行 ${priorSession.steps.size} 步")
+                        it.text.contains("已执行 ${priorSession.steps.size} 步") ||
+                        it.text.contains("Executed ${priorSession.steps.size} steps")
                     )
             } == true
             if (!alreadySummarized) {
@@ -199,7 +220,7 @@ class AgentOrchestrator(
 
         val modelLabel = "${provider.name} / ${target.model.displayName}"
         val displayPrompt = trimmedPrompt.ifEmpty {
-            if (attachedImages.isNotEmpty()) "[图片附件]" else "[语音指令]"
+            if (attachedImages.isNotEmpty()) rt(R.string.rt_attachment_image_label) else rt(R.string.rt_attachment_voice_label)
         }
         val archivedPriorSession = priorSession?.let { prior ->
             taskLogRepository.getSession(prior.id) ?: prior
@@ -250,10 +271,11 @@ class AgentOrchestrator(
         )
         taskLogRepository.log(LogLevel.Info, TAG, "Task started (turn=$turnId, model=$modelLabel)")
 
+        val analyzingLabel = rt(R.string.rt_status_analyzing_screen)
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Working,
-                statusLabel = "分析屏幕中",
+                statusLabel = analyzingLabel,
                 activeConversationId = conversationId,
                 activeSession = session,
                 sessionHistory = nextSessionHistory,
@@ -268,7 +290,7 @@ class AgentOrchestrator(
                 compactionNotice = null,
             )
         }
-        OverlayStateBus.updateCapsule(AgentCapsuleState.Working, "分析屏幕中", visible = true)
+        OverlayStateBus.updateCapsule(AgentCapsuleState.Working, analyzingLabel, visible = true)
         OverlayStateBus.updateReply("", visible = false, streaming = false)
 
         activeJob = scope.launch {
@@ -276,8 +298,8 @@ class AgentOrchestrator(
                 turnId = turnId,
                 sessionId = session.id,
                 initialPrompt = trimmedPrompt.ifEmpty {
-                    if (attachedImages.isNotEmpty()) "请结合附带图片完成用户的请求。"
-                    else "请理解附带语音并完成用户的屏幕操作请求。"
+                    if (attachedImages.isNotEmpty()) rt(R.string.rt_prompt_default_image_assist)
+                    else rt(R.string.rt_prompt_default_voice_assist)
                 },
                 initialImages = attachedImages,
                 initialAudioWav = if (target.protocol.isGemini) attachedAudioWav else null,
@@ -289,39 +311,40 @@ class AgentOrchestrator(
 
     fun compactContext(customInstructions: String? = null) {
         if (_state.value.isCompacting) {
-            _state.update { it.copy(compactionNotice = "正在压缩上下文…") }
+            _state.update { it.copy(compactionNotice = rt(R.string.rt_compact_already_running)) }
             return
         }
         if (_state.value.isRunning) {
-            _state.update { it.copy(compactionNotice = "任务执行中，请等待完成后再手动压缩") }
+            _state.update { it.copy(compactionNotice = rt(R.string.rt_compact_wait_for_task)) }
             return
         }
         val snapshotMessages = synchronized(historyLock) { conversationHistory.toList() }
         if (snapshotMessages.isEmpty()) {
-            _state.update { it.copy(compactionNotice = "当前没有可压缩的对话上下文") }
+            _state.update { it.copy(compactionNotice = rt(R.string.rt_compact_no_context)) }
             return
         }
 
         val settings = settingsRepository.settings.value
         val target = resolveCompactionTarget(settings)
         if (target == null) {
-            _state.update { it.copy(compactionNotice = "请先配置可用的文本模型与凭据") }
+            _state.update { it.copy(compactionNotice = rt(R.string.rt_compact_no_model_or_cred)) }
             return
         }
 
         val expectedConversationId = _state.value.activeConversationId
         val generation = compactionGeneration.incrementAndGet()
         compactionJob?.cancel()
+        val compactingLabel = rt(R.string.rt_status_compacting_context)
         _state.update {
             it.copy(
                 isCompacting = true,
-                statusLabel = "压缩上下文中…",
+                statusLabel = compactingLabel,
                 compactionNotice = null,
                 errorMessage = null,
             )
         }
         if (OverlayStateBus.state.value.capsuleVisible) {
-            OverlayStateBus.updateCapsule(AgentCapsuleState.Working, "压缩上下文中…", visible = true)
+            OverlayStateBus.updateCapsule(AgentCapsuleState.Working, compactingLabel, visible = true)
         }
 
         compactionJob = scope.launch {
@@ -341,7 +364,7 @@ class AgentOrchestrator(
                 if (compactionGeneration.get() == generation) {
                     _state.update {
                         if (it.isCompacting && !it.isRunning) {
-                            it.copy(isCompacting = false, statusLabel = "等待中")
+                            it.copy(isCompacting = false, statusLabel = rt(R.string.rt_status_idle))
                         } else {
                             it.copy(isCompacting = false)
                         }
@@ -362,14 +385,15 @@ class AgentOrchestrator(
         if (sessionId != null) {
             taskLogRepository.updateSessionStatus(sessionId, TaskSessionStatus.Running)
         }
+        val resumingLabel = rt(R.string.rt_status_resuming)
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Working,
-                statusLabel = "继续执行",
+                statusLabel = resumingLabel,
                 activeSession = sessionId?.let { id -> taskLogRepository.getSession(id) } ?: it.activeSession,
             )
         }
-        OverlayStateBus.updateCapsule(AgentCapsuleState.Working, "继续执行", visible = true)
+        OverlayStateBus.updateCapsule(AgentCapsuleState.Working, resumingLabel, visible = true)
         gate.complete(Unit)
     }
 
@@ -380,17 +404,18 @@ class AgentOrchestrator(
         if (sessionId != null) {
             taskLogRepository.updateSessionStatus(sessionId, TaskSessionStatus.Running)
         }
+        val nextLabel = if (approved) rt(R.string.rt_status_executing) else rt(R.string.rt_status_replanning)
         _state.update {
             it.copy(
                 pendingConfirmation = null,
                 capsuleState = AgentCapsuleState.Working,
-                statusLabel = if (approved) "执行中" else "重新规划",
+                statusLabel = nextLabel,
                 activeSession = sessionId?.let { id -> taskLogRepository.getSession(id) } ?: it.activeSession,
             )
         }
         OverlayStateBus.updateCapsule(
             AgentCapsuleState.Working,
-            if (approved) "执行中" else "重新规划",
+            nextLabel,
             visible = true,
         )
         gate.complete(approved)
@@ -422,8 +447,9 @@ class AgentOrchestrator(
             taskLogRepository.log(LogLevel.Info, TAG, "Turn $prevTurn cancelled by user")
         }
 
+        val idleLabel = rt(R.string.rt_status_idle)
         OverlayStateBus.hidePointer()
-        OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = OverlayStateBus.state.value.capsuleVisible)
+        OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idleLabel, visible = OverlayStateBus.state.value.capsuleVisible)
         OverlayStateBus.updateReply(_state.value.streamingReply, visible = false, streaming = false)
 
         val updatedSession = sessionId?.let { id -> taskLogRepository.getSession(id) } ?: _state.value.activeSession
@@ -431,7 +457,7 @@ class AgentOrchestrator(
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Idle,
-                statusLabel = "等待中",
+                statusLabel = idleLabel,
                 pendingConfirmation = null,
                 isRunning = false,
                 isCompacting = false,
@@ -462,22 +488,23 @@ class AgentOrchestrator(
                 skydiveGoal = prompt
                 skydiveLastAnchorStep = skydiveStepIndex
                 appendHistory("user", prompt)
+                val liveLabel = rt(R.string.rt_status_live_control)
                 _state.update {
                     it.copy(
                         capsuleState = AgentCapsuleState.Working,
-                        statusLabel = "实时控制中",
+                        statusLabel = liveLabel,
                         errorMessage = null,
                         isRunning = true,
                     )
                 }
-                OverlayStateBus.updateCapsule(AgentCapsuleState.Working, "实时控制中", visible = true)
+                OverlayStateBus.updateCapsule(AgentCapsuleState.Working, liveLabel, visible = true)
                 return
             }
         }
 
         val requester = SkydiveSessionBus.onRequestProjection
         if (requester == null) {
-            publishError("请先在主界面启动 Skydive 屏幕共享授权")
+            publishError(rt(R.string.rt_err_skydive_share_from_main))
             return
         }
 
@@ -529,10 +556,11 @@ class AgentOrchestrator(
         skydiveReplyBuffer.setLength(0)
         val reasoningWire = SkydiveModels.resolveReasoningWire(settings.effectiveReasoningEffort())
 
+        val waitingShareLabel = rt(R.string.rt_status_waiting_screen_share)
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Working,
-                statusLabel = "等待屏幕共享授权",
+                statusLabel = waitingShareLabel,
                 activeConversationId = conversationId,
                 activeSession = session,
                 sessionHistory = nextSessionHistory,
@@ -543,7 +571,7 @@ class AgentOrchestrator(
             )
         }
         appendHistory("user", prompt)
-        OverlayStateBus.updateCapsule(AgentCapsuleState.Working, "等待屏幕共享授权", visible = true)
+        OverlayStateBus.updateCapsule(AgentCapsuleState.Working, waitingShareLabel, visible = true)
 
         requester.invoke { resultCode, data ->
             if (resultCode != android.app.Activity.RESULT_OK) {
@@ -555,16 +583,17 @@ class AgentOrchestrator(
                 skydiveSessionId = null
                 val cancelledSession = taskLogRepository.getSession(session.id) ?: _state.value.activeSession
                 persistActiveConversationSnapshot(cancelledSession)
+                val idleLabel = rt(R.string.rt_status_idle)
                 _state.update {
                     it.copy(
                         capsuleState = AgentCapsuleState.Idle,
-                        statusLabel = "等待中",
+                        statusLabel = idleLabel,
                         isRunning = false,
-                        errorMessage = "已取消屏幕共享授权",
+                        errorMessage = rt(R.string.rt_err_screen_share_cancelled),
                         activeSession = cancelledSession,
                     )
                 }
-                OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = OverlayStateBus.state.value.capsuleVisible)
+                OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idleLabel, visible = OverlayStateBus.state.value.capsuleVisible)
                 return@invoke
             }
             SkydiveSessionBus.start(
@@ -623,7 +652,7 @@ class AgentOrchestrator(
                         it.copy(activeSession = updated)
                     }
                     if (skydiveStepIndex >= MAX_SKYDIVE_STEPS && skydiveLimitReachedNotice == null) {
-                        val notice = "已达 Skydive 最大步数限制（$MAX_SKYDIVE_STEPS 步），已自动停止以避免消耗过多额度"
+                        val notice = rt(R.string.rt_skydive_max_steps_reached, MAX_SKYDIVE_STEPS)
                         taskLogRepository.log(LogLevel.Warn, TAG, notice)
                         skydiveLimitReachedNotice = notice
                         SkydiveSessionBus.stop(appContext)
@@ -691,11 +720,11 @@ class AgentOrchestrator(
                     val assistantNote = buildString {
                         append(reply)
                         if (stepCount > 0) {
-                            append("（已执行 ").append(stepCount).append(" 步")
                             if (recentSummary.isNotEmpty()) {
-                                append("：").append(recentSummary)
+                                append(rt(R.string.rt_session_steps_with_recent_suffix, stepCount, recentSummary))
+                            } else {
+                                append(rt(R.string.rt_session_steps_suffix, stepCount))
                             }
-                            append("）")
                         }
                     }
                     appendHistory("assistant", assistantNote)
@@ -704,8 +733,9 @@ class AgentOrchestrator(
                 skydiveLastAnchorStep = 0
                 synchronized(skydiveRecentActions) { skydiveRecentActions.clear() }
                 persistActiveConversationSnapshot(finished)
+                val idleLabel = rt(R.string.rt_status_idle)
                 OverlayStateBus.hidePointer()
-                OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = OverlayStateBus.state.value.capsuleVisible)
+                OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idleLabel, visible = OverlayStateBus.state.value.capsuleVisible)
                 OverlayStateBus.updateReply(
                     reply,
                     visible = limitNotice != null && settingsRepository.settings.value.overlayVoice.replyWindowEnabled,
@@ -714,7 +744,7 @@ class AgentOrchestrator(
                 _state.update {
                     it.copy(
                         capsuleState = AgentCapsuleState.Idle,
-                        statusLabel = "等待中",
+                        statusLabel = idleLabel,
                         isRunning = false,
                         streamingReply = finished?.finalReply ?: reply,
                         errorMessage = limitNotice ?: it.errorMessage,
@@ -800,7 +830,7 @@ class AgentOrchestrator(
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Idle,
-                statusLabel = "等待中",
+                statusLabel = rt(R.string.rt_status_idle),
                 contextUsage = record.restoredUsage(),
                 activeConversationId = record.id,
                 activeSession = restoredSession,
@@ -875,7 +905,7 @@ class AgentOrchestrator(
                     )
                 }
                 if (contextCompactor.shouldAutoCompact(preTurnTokens, preTurnWindow)) {
-                    updateWorkingStatus(turnId, "自动压缩上下文…")
+                    updateWorkingStatus(turnId, rt(R.string.rt_status_auto_compacting_context))
                     _state.update { it.copy(isCompacting = true) }
                     runConversationCompaction(
                         expectedConversationId = _state.value.activeConversationId,
@@ -897,7 +927,7 @@ class AgentOrchestrator(
                 stepIndex++
                 val stepStart = System.currentTimeMillis()
                 val settings = settingsRepository.settings.value
-                val target = settings.selectedTarget() ?: error("未选择可用的模型")
+                val target = settings.selectedTarget() ?: error(rt(R.string.rt_err_no_model_available))
                 val contextWindow = resolveContextWindow(target)
 
                 val skipInitialObserve = stepIndex == 1 &&
@@ -915,7 +945,7 @@ class AgentOrchestrator(
                         "Observed step=$stepIndex skipped (pure conversational prompt)",
                     )
                 } else {
-                    updateWorkingStatus(turnId, "观察屏幕 ($stepIndex)")
+                    updateWorkingStatus(turnId, rt(R.string.rt_status_observing_screen, stepIndex))
                     val inBrowserOrGame = isBrowserOrGamePackage(lastTopPackage)
                     val sameBackoffPkg = !lastTopPackage.isNullOrBlank() && lastTopPackage == backoffPackage
                     val shouldIncludeUiTree = if (inBrowserOrGame && sameBackoffPkg && a11ySkipRemaining > 0) {
@@ -1019,7 +1049,7 @@ class AgentOrchestrator(
                             compactionState.compactedUpToIndex < priorHistoryEndIndex
                         }
                         if (hasUncompactedPrior) {
-                            updateWorkingStatus(turnId, "自动压缩上下文…")
+                            updateWorkingStatus(turnId, rt(R.string.rt_status_auto_compacting_context))
                             _state.update { it.copy(isCompacting = true) }
                             val midResult = runConversationCompaction(
                                 expectedConversationId = _state.value.activeConversationId,
@@ -1039,7 +1069,7 @@ class AgentOrchestrator(
                     }
                 }
 
-                updateWorkingStatus(turnId, "思考中 ($stepIndex)")
+                updateWorkingStatus(turnId, rt(R.string.rt_status_thinking, stepIndex))
                 val streamBuffer = StringBuilder()
                 val friction = (failureStreak + emptyActionStreak + repeatedActionStreak).coerceAtLeast(0)
                 val stepEffort = resolveStepReasoningEffort(
@@ -1110,7 +1140,7 @@ class AgentOrchestrator(
                             TAG,
                             "Context overflow detected on step=$stepIndex; running emergency compaction and retrying once",
                         )
-                        updateWorkingStatus(turnId, "上下文超限，压缩重试…")
+                        updateWorkingStatus(turnId, rt(R.string.rt_status_overflow_compacting))
                         _state.update { it.copy(isCompacting = true) }
                         var shrunk = false
                         if (stepHistory.size > OVERFLOW_KEEP_RECENT_STEP_MESSAGES) {
@@ -1160,7 +1190,7 @@ class AgentOrchestrator(
                         if (!shrunk) {
                             throw t
                         }
-                        updateWorkingStatus(turnId, "思考中 ($stepIndex)")
+                        updateWorkingStatus(turnId, rt(R.string.rt_status_thinking, stepIndex))
                     }
                 }
                 val result = turnResult
@@ -1238,7 +1268,7 @@ class AgentOrchestrator(
                 }
 
                 val actions = if (result.actions.isEmpty()) {
-                    listOf(AgentAction.Finish(result.replyText.ifBlank { "已完成" }))
+                    listOf(AgentAction.Finish(result.replyText.ifBlank { rt(R.string.rt_agent_done_default) }))
                 } else {
                     emptyActionStreak = 0
                     result.actions
@@ -1271,7 +1301,9 @@ class AgentOrchestrator(
                     )
 
                     if (action is AgentAction.Finish) {
-                        val finalText = action.reply.ifBlank { result.replyText.ifBlank { "任务已完成" } }
+                        val finalText = action.reply.ifBlank {
+                            result.replyText.ifBlank { rt(R.string.rt_agent_task_completed_default) }
+                        }
                         appendHistory("assistant", finalText)
                         recordStep(sessionId, stepIndex, action, stepTier, true, finalText)
                         logStepBreakdown(
@@ -1298,7 +1330,14 @@ class AgentOrchestrator(
                         val approved = waitForConfirmation(turnId, sessionId, action, decision)
                         if (!isTurnActive(turnId)) return
                         if (!approved) {
-                            recordStep(sessionId, stepIndex, action, "Denied", false, "User denied action")
+                            recordStep(
+                                sessionId,
+                                stepIndex,
+                                action,
+                                "Denied",
+                                false,
+                                rt(R.string.rt_safety_user_denied),
+                            )
                             feedbackLines += "User denied action (${actionSummary(action)}). Choose a safer alternative or finish."
                             break
                         }
@@ -1395,7 +1434,7 @@ class AgentOrchestrator(
             }
 
             if (isTurnActive(turnId)) {
-                val limitReply = "已达最大步数 ($MAX_STEPS)"
+                val limitReply = rt(R.string.rt_agent_max_steps_reached, MAX_STEPS)
                 if (historyPersistedUserGoal) {
                     appendHistory("assistant", limitReply)
                 }
@@ -1414,15 +1453,16 @@ class AgentOrchestrator(
                 finalReply = message,
                 finishedAt = System.currentTimeMillis(),
             )
+            val failedLabel = rt(R.string.rt_status_failed)
             OverlayStateBus.hidePointer()
-            OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "失败", visible = OverlayStateBus.state.value.capsuleVisible)
+            OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, failedLabel, visible = OverlayStateBus.state.value.capsuleVisible)
             OverlayStateBus.updateReply(message, visible = settingsRepository.settings.value.overlayVoice.replyWindowEnabled, streaming = false)
             val failedSession = taskLogRepository.getSession(sessionId)
             persistActiveConversationSnapshot(failedSession)
             _state.update {
                 it.copy(
                     capsuleState = AgentCapsuleState.Idle,
-                    statusLabel = "失败",
+                    statusLabel = failedLabel,
                     errorMessage = message,
                     isRunning = false,
                     isCompacting = false,
@@ -1509,8 +1549,9 @@ class AgentOrchestrator(
     ) {
         val gate = CompletableDeferred<Unit>()
         takeoverGate = gate
+        val takeoverLabel = rt(R.string.rt_status_takeover_required)
         OverlayStateBus.hidePointer()
-        OverlayStateBus.updateCapsule(AgentCapsuleState.Takeover, "需要人工接管", visible = true)
+        OverlayStateBus.updateCapsule(AgentCapsuleState.Takeover, takeoverLabel, visible = true)
         if (settingsRepository.settings.value.overlayVoice.replyWindowEnabled) {
             OverlayStateBus.updateReply(reason, visible = true, streaming = false)
         }
@@ -1518,7 +1559,7 @@ class AgentOrchestrator(
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Takeover,
-                statusLabel = "需要人工接管",
+                statusLabel = takeoverLabel,
                 streamingReply = reason,
                 activeSession = taskLogRepository.getSession(sessionId),
             )
@@ -1540,13 +1581,14 @@ class AgentOrchestrator(
             decision = decision,
             summary = actionSummary(action),
         )
+        val confirmLabel = rt(R.string.rt_status_waiting_confirmation)
         OverlayStateBus.hidePointer()
-        OverlayStateBus.updateCapsule(AgentCapsuleState.Takeover, "等待确认", visible = true)
+        OverlayStateBus.updateCapsule(AgentCapsuleState.Takeover, confirmLabel, visible = true)
         taskLogRepository.updateSessionStatus(sessionId, TaskSessionStatus.WaitingConfirmation)
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Takeover,
-                statusLabel = "等待确认",
+                statusLabel = confirmLabel,
                 pendingConfirmation = pending,
                 activeSession = taskLogRepository.getSession(sessionId),
             )
@@ -1568,8 +1610,9 @@ class AgentOrchestrator(
             finishedAt = System.currentTimeMillis(),
         )
         taskLogRepository.log(LogLevel.Info, TAG, "Turn $turnId completed")
+        val idleLabel = rt(R.string.rt_status_idle)
         OverlayStateBus.hidePointer()
-        OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = OverlayStateBus.state.value.capsuleVisible)
+        OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idleLabel, visible = OverlayStateBus.state.value.capsuleVisible)
         if (settingsRepository.settings.value.overlayVoice.replyWindowEnabled) {
             OverlayStateBus.updateReply(finalReply, visible = true, streaming = false)
         }
@@ -1580,7 +1623,7 @@ class AgentOrchestrator(
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Idle,
-                statusLabel = "等待中",
+                statusLabel = idleLabel,
                 streamingReply = finalReply,
                 pendingConfirmation = null,
                 isRunning = false,
@@ -1790,12 +1833,13 @@ class AgentOrchestrator(
         )
 
         if (generation != null && compactionGeneration.get() != generation) {
-            return CompactionResult.Skipped("压缩已取消")
+            return CompactionResult.Skipped(rt(R.string.rt_compact_cancelled))
         }
         if (_state.value.activeConversationId != expectedConversationId) {
-            return CompactionResult.Skipped("会话已切换")
+            return CompactionResult.Skipped(rt(R.string.rt_compact_conversation_switched))
         }
 
+        val idleLabel = rt(R.string.rt_status_idle)
         when (result) {
             is CompactionResult.Compacted -> {
                 val committed = synchronized(historyLock) {
@@ -1824,11 +1868,11 @@ class AgentOrchestrator(
                         _state.update {
                             it.copy(
                                 isCompacting = false,
-                                statusLabel = if (updateStatusWhenDone && !it.isRunning) "等待中" else it.statusLabel,
+                                statusLabel = if (updateStatusWhenDone && !it.isRunning) idleLabel else it.statusLabel,
                             )
                         }
                     }
-                    return CompactionResult.Skipped("会话上下文已变更")
+                    return CompactionResult.Skipped(rt(R.string.rt_compact_context_changed))
                 }
 
                 val contextWindow = resolveContextWindow(target)
@@ -1839,9 +1883,14 @@ class AgentOrchestrator(
                     contextLimit = contextWindow,
                 )
                 val notice = if (isManual) {
-                    "已压缩 ${result.compactedMessageCount} 条历史消息（约 ${formatCompactTokenCount(result.tokensBefore)} → ${formatCompactTokenCount(result.tokensAfter)}）"
+                    rt(
+                        R.string.rt_compact_manual_success,
+                        result.compactedMessageCount,
+                        formatCompactTokenCount(result.tokensBefore),
+                        formatCompactTokenCount(result.tokensAfter),
+                    )
                 } else {
-                    "已自动压缩 ${result.compactedMessageCount} 条早期上下文"
+                    rt(R.string.rt_compact_auto_success, result.compactedMessageCount)
                 }
                 taskLogRepository.log(
                     LogLevel.Info,
@@ -1851,7 +1900,7 @@ class AgentOrchestrator(
                 _state.update {
                     it.copy(
                         isCompacting = false,
-                        statusLabel = if (updateStatusWhenDone) "等待中" else it.statusLabel,
+                        statusLabel = if (updateStatusWhenDone) idleLabel else it.statusLabel,
                         contextUsage = updatedUsage,
                         compactedCount = committed.compactedCount,
                         hasCompactedSummary = committed.hasSummary,
@@ -1860,7 +1909,7 @@ class AgentOrchestrator(
                 }
                 persistActiveConversationSnapshot()
                 if (updateStatusWhenDone && OverlayStateBus.state.value.capsuleVisible) {
-                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = true)
+                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idleLabel, visible = true)
                     if (isManual && settingsRepository.settings.value.overlayVoice.replyWindowEnabled) {
                         OverlayStateBus.updateReply(notice, visible = true, streaming = false)
                     }
@@ -1870,29 +1919,29 @@ class AgentOrchestrator(
                 _state.update {
                     it.copy(
                         isCompacting = false,
-                        statusLabel = if (updateStatusWhenDone) "等待中" else it.statusLabel,
+                        statusLabel = if (updateStatusWhenDone) idleLabel else it.statusLabel,
                         compactionNotice = if (isManual) result.reason else it.compactionNotice,
                     )
                 }
                 if (updateStatusWhenDone && OverlayStateBus.state.value.capsuleVisible) {
-                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = true)
+                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idleLabel, visible = true)
                     if (isManual && settingsRepository.settings.value.overlayVoice.replyWindowEnabled) {
                         OverlayStateBus.updateReply(result.reason, visible = true, streaming = false)
                     }
                 }
             }
             is CompactionResult.Failed -> {
-                val failureNotice = "上下文压缩失败：${result.reason}"
+                val failureNotice = rt(R.string.rt_compact_failed_with_reason, result.reason)
                 taskLogRepository.log(LogLevel.Warn, TAG, failureNotice)
                 _state.update {
                     it.copy(
                         isCompacting = false,
-                        statusLabel = if (updateStatusWhenDone) "等待中" else it.statusLabel,
+                        statusLabel = if (updateStatusWhenDone) idleLabel else it.statusLabel,
                         compactionNotice = if (isManual) failureNotice else it.compactionNotice,
                     )
                 }
                 if (updateStatusWhenDone && OverlayStateBus.state.value.capsuleVisible) {
-                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, "等待中", visible = true)
+                    OverlayStateBus.updateCapsule(AgentCapsuleState.Idle, idleLabel, visible = true)
                     if (isManual && settingsRepository.settings.value.overlayVoice.replyWindowEnabled) {
                         OverlayStateBus.updateReply(failureNotice, visible = true, streaming = false)
                     }
@@ -1958,11 +2007,11 @@ class AgentOrchestrator(
         if (reply.isNotEmpty()) {
             append(reply)
         } else {
-            append("上一轮任务：").append(session.prompt.take(120))
+            append(rt(R.string.rt_session_previous_task_prefix, session.prompt.take(120)))
         }
         if (session.steps.isNotEmpty()) {
             val recent = session.steps.takeLast(5).joinToString(" -> ") { it.summary }
-            append("（已执行 ${session.steps.size} 步：$recent）")
+            append(rt(R.string.rt_session_steps_with_recent_suffix, session.steps.size, recent))
         }
     }.trim()
 
@@ -1971,7 +2020,7 @@ class AgentOrchestrator(
         _state.update {
             it.copy(
                 capsuleState = AgentCapsuleState.Idle,
-                statusLabel = "等待中",
+                statusLabel = rt(R.string.rt_status_idle),
                 errorMessage = message,
                 isRunning = false,
             )
@@ -1980,18 +2029,25 @@ class AgentOrchestrator(
 
     private fun isTurnActive(turnId: Long): Boolean = activeTurnId.get() == turnId
 
+    private fun rt(@StringRes id: Int, vararg args: Any): String =
+        AppLocaleManager.string(appContext, id, *args)
+
     private fun actionSummary(action: AgentAction): String = when (action) {
-        is AgentAction.Tap -> "点击 (${action.x.toInt()}, ${action.y.toInt()})"
-        is AgentAction.TapElement -> "点击元素 #${action.index}"
-        is AgentAction.LongPress -> if (action.index != null) "长按元素 #${action.index}" else "长按 (${action.x?.toInt() ?: 0}, ${action.y?.toInt() ?: 0})"
-        is AgentAction.Scroll -> "滚动 ${action.direction}"
-        is AgentAction.Swipe -> "滑动屏幕"
-        is AgentAction.TypeText -> "输入文本"
-        is AgentAction.PressKey -> "按键 ${action.key}"
-        is AgentAction.LaunchApp -> "打开 ${action.packageName}"
-        is AgentAction.Wait -> "等待 ${action.ms}ms"
-        is AgentAction.RequestTakeover -> "请求人工接管"
-        is AgentAction.Finish -> "完成任务"
+        is AgentAction.Tap -> rt(R.string.rt_action_tap, action.x.toInt(), action.y.toInt())
+        is AgentAction.TapElement -> rt(R.string.rt_action_tap_element, action.index)
+        is AgentAction.LongPress -> if (action.index != null) {
+            rt(R.string.rt_action_long_press_element, action.index)
+        } else {
+            rt(R.string.rt_action_long_press, action.x?.toInt() ?: 0, action.y?.toInt() ?: 0)
+        }
+        is AgentAction.Scroll -> rt(R.string.rt_action_scroll, action.direction)
+        is AgentAction.Swipe -> rt(R.string.rt_action_swipe)
+        is AgentAction.TypeText -> rt(R.string.rt_action_type_text)
+        is AgentAction.PressKey -> rt(R.string.rt_action_press_key, action.key)
+        is AgentAction.LaunchApp -> rt(R.string.rt_action_launch_app, action.packageName)
+        is AgentAction.Wait -> rt(R.string.rt_action_wait, action.ms)
+        is AgentAction.RequestTakeover -> rt(R.string.rt_action_request_takeover)
+        is AgentAction.Finish -> rt(R.string.rt_action_finish)
     }
 
     private fun buildSkydiveSessionContext(

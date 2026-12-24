@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -57,10 +58,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import io.bk.nekodive.data.ConversationRecord
+import io.bk.nekodive.i18n.AppLocaleManager
 import io.bk.nekodive.model.skydive.SkydiveSessionBus
 import io.bk.nekodive.overlay.AgentOverlayService
 import io.bk.nekodive.overlay.OverlayStateBus
@@ -142,7 +145,7 @@ class MainActivity : ComponentActivity() {
             }
         } else {
             pendingVoiceStart = false
-            showToast("请先授予麦克风权限")
+            showToast(AppLocaleManager.string(this, R.string.toast_mic_permission_required))
         }
     }
 
@@ -179,6 +182,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by app.settingsRepository.settings.collectAsState()
             val settingsLoaded by app.settingsRepository.isLoaded.collectAsState()
+            val keepScreenOnActive by app.keepScreenOnActive.collectAsState()
             val permissionHealth by app.permissionHealthRepository.state.collectAsState()
             val agentState by app.agentOrchestrator.state.collectAsState()
             val voiceState by app.voiceInputController.state.collectAsState()
@@ -186,6 +190,14 @@ class MainActivity : ComponentActivity() {
             val sessions by app.taskLogRepository.sessions.collectAsState()
             val runtimeLogs by app.taskLogRepository.runtimeLogs.collectAsState()
             val conversations by app.conversationRepository.conversations.collectAsState()
+
+            LaunchedEffect(keepScreenOnActive) {
+                if (keepScreenOnActive) {
+                    window.addFlags(FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(FLAG_KEEP_SCREEN_ON)
+                }
+            }
 
             LaunchedEffect(settingsLoaded) {
                 if (!settingsLoaded) return@LaunchedEffect
@@ -531,7 +543,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                     ) {
                                         GlassPopupItem(
-                                            text = "重命名",
+                                            text = stringResource(R.string.action_rename),
                                             icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
                                             onClick = {
                                                 val target = activeMenu.record
@@ -540,14 +552,29 @@ class MainActivity : ComponentActivity() {
                                             },
                                         )
                                         GlassPopupItem(
-                                            text = if (activeMenu.record.isArchived) "取消归档" else "归档",
+                                            text = stringResource(
+                                                if (activeMenu.record.isArchived) {
+                                                    R.string.action_unarchive
+                                                } else {
+                                                    R.string.action_archive
+                                                },
+                                            ),
                                             icon = rememberSymbolVector(MiuixIcons.Symbol.MoveFile),
                                             onClick = {
                                                 val target = activeMenu.record
                                                 val nextArchived = !target.isArchived
                                                 closeMenu()
                                                 app.conversationRepository.setArchived(target.id, nextArchived)
-                                                showToast(if (nextArchived) "已归档" else "已取消归档")
+                                                showToast(
+                                                    AppLocaleManager.string(
+                                                        this@MainActivity,
+                                                        if (nextArchived) {
+                                                            R.string.toast_archived
+                                                        } else {
+                                                            R.string.toast_unarchived
+                                                        },
+                                                    ),
+                                                )
                                             },
                                         )
                                         Spacer(
@@ -561,7 +588,7 @@ class MainActivity : ComponentActivity() {
                                                 .background(MiuixTheme.colorScheme.dividerLine),
                                         )
                                         GlassPopupItem(
-                                            text = "删除",
+                                            text = stringResource(R.string.action_delete),
                                             icon = rememberSymbolVector(MiuixIcons.Symbol.Delete),
                                             contentColor = MiuixTheme.colorScheme.error,
                                             onClick = {
@@ -577,18 +604,18 @@ class MainActivity : ComponentActivity() {
                             GlassDialog(
                                 show = renameTarget != null,
                                 backdrop = rootBackdrop,
-                                title = "重命名对话",
+                                title = stringResource(R.string.dialog_rename_conversation_title),
                                 onDismissRequest = { renameTarget = null },
                             ) {
                                 GlassTextField(
                                     state = renameTextState,
-                                    label = "对话标题",
+                                    label = stringResource(R.string.dialog_rename_conversation_label),
                                     lineLimits = TextFieldLineLimits.SingleLine,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 NekoGlassDialogActions(
-                                    confirmText = "保存",
+                                    confirmText = stringResource(R.string.action_save),
                                     confirmEnabled = renameTextState.text.toString().isNotBlank(),
                                     onCancel = { renameTarget = null },
                                     onConfirm = {
@@ -603,19 +630,21 @@ class MainActivity : ComponentActivity() {
                             GlassDialog(
                                 show = deleteTarget != null,
                                 backdrop = rootBackdrop,
-                                title = "删除对话",
-                                summary = deleteTarget?.let { "确定删除「${it.title}」吗？无法撤销。" }.orEmpty(),
+                                title = stringResource(R.string.dialog_delete_conversation_title),
+                                summary = deleteTarget?.let {
+                                    stringResource(R.string.dialog_delete_conversation_summary, it.title)
+                                }.orEmpty(),
                                 onDismissRequest = { deleteTarget = null },
                             ) {
                                 NekoGlassDialogActions(
-                                    confirmText = "删除",
+                                    confirmText = stringResource(R.string.action_delete),
                                     destructive = true,
                                     onCancel = { deleteTarget = null },
                                     onConfirm = {
                                         deleteTarget?.let { target ->
                                             app.conversationRepository.delete(target.id)
                                             app.agentOrchestrator.onConversationDeleted(target.id)
-                                            showToast("已删除")
+                                            showToast(AppLocaleManager.string(this@MainActivity, R.string.toast_deleted))
                                         }
                                         deleteTarget = null
                                     },
@@ -631,9 +660,15 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         val app = NekoDiveApp.from(this)
+        app.settingsRepository.syncAppLanguageFromSystem()
         lifecycleScope.launch {
             app.permissionHealthRepository.refresh(this@MainActivity)
         }
+    }
+
+    override fun onDestroy() {
+        window.clearFlags(FLAG_KEEP_SCREEN_ON)
+        super.onDestroy()
     }
 
     private fun handleToggleOverlayCapsule(enable: Boolean) {
@@ -667,7 +702,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         AgentOverlayService.startPreview(this)
-        showToast("已启动预览")
+        showToast(AppLocaleManager.string(this, R.string.toast_preview_started))
     }
 
     private fun handleToggleVoiceInput() {
@@ -705,7 +740,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openOverlayPermissionSettings() {
-        showToast("请先授予悬浮窗权限")
+        showToast(AppLocaleManager.string(this, R.string.toast_overlay_permission_required))
         val intent = Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             Uri.parse("package:$packageName"),

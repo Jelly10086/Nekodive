@@ -3,7 +3,7 @@
 
 package io.bk.nekodive.data.provider
 
-/** 内置服务商的官方模型预设，同时用于补全远端目录缺失的上下文与能力信息。 */
+/** Official model presets for built-in providers, also used to enrich missing remote metadata. */
 object ModelPresets {
     private data class Preset(
         val modelId: String,
@@ -127,7 +127,7 @@ object ModelPresets {
         }
     }
 
-    /** 用官方预设补全远端目录中缺失的字段，远端已返回的值保持不变。 */
+    /** Fills missing fields in a remote catalog from official presets without overwriting remote values. */
     fun enrich(brand: ProviderBrand, models: List<ProviderModel>): List<ProviderModel> {
         val presets = modelsFor(brand).associateBy { it.modelId.lowercase() }
         if (presets.isEmpty()) return models

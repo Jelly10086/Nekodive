@@ -5,7 +5,7 @@ package io.bk.nekodive.data.provider
 
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
-/** 依据账号绑定、内置身份与服务域名识别服务商品牌。 */
+/** Resolves a provider's brand from account binding, built-in identity, or endpoint host. */
 object ProviderBrands {
     fun resolve(provider: ProviderSetting): ProviderBrand =
         resolveExplicit(provider) ?: when {
@@ -14,7 +14,7 @@ object ProviderBrands {
             else -> ProviderBrand.CUSTOM
         }
 
-    /** 不按协议推断品牌，避免第三方兼容网关套用原厂标识。 */
+    /** Avoids inferring brand from wire protocol so third-party gateways keep generic branding. */
     fun resolveExplicit(provider: ProviderSetting): ProviderBrand? {
         provider.accountProfile?.let { return it.brand }
         if (provider.isBuiltIn && provider.brand != ProviderBrand.CUSTOM) return provider.brand

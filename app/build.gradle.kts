@@ -1,5 +1,9 @@
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.Properties
+import java.util.TimeZone
 
 plugins {
     alias(libs.plugins.android.application)
@@ -35,6 +39,9 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
 
 val resolvedVersionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 10200
 val resolvedVersionName = (findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.2"
+val buildDateStamp = SimpleDateFormat("yyyyMMdd", Locale.US).apply {
+    timeZone = TimeZone.getTimeZone("Asia/Shanghai")
+}.format(Date())
 
 android {
     namespace = "io.bk.nekodive"
@@ -50,6 +57,7 @@ android {
         targetSdk = 37
         versionCode = resolvedVersionCode
         versionName = resolvedVersionName
+        buildConfigField("String", "BUILD_DATE", "\"$buildDateStamp\"")
     }
 
     signingConfigs {
